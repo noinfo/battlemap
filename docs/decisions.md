@@ -11,7 +11,7 @@ Robustness and fault tolerance matter more than avoiding a new library.
 - CRDT merges concurrent edits without conflicts.
 - Clients auto-reconnect and resync after connection drops; offline edits merge in on reconnect.
 - `Y.UndoManager` gives per-user undo (supports the "forgiving UI" principle).
-- Server-side persistence of the Yjs document per room (exact storage: LevelDB/SQLite/files – to decide in T0.3).
+- Server-side persistence of the Yjs document per room: plain files, one per room (decided in D7).
 - Awareness protocol for ephemeral things: who's online, live pings/pointers, in-progress drags/paths.
 
 ## D3 – Simple rejoin (2026-11-29)
@@ -31,9 +31,9 @@ Built for interactive 2D shapes: dragging, snapping, hit detection, layers. Map 
 
 Angular (latest, standalone components + signals). Shared types between client and server in a monorepo.
 
-## D6 – Hosting on Uberspace 7 (2026-11-30, partly verified)
+## D6 – Hosting on Uberspace 7 (2026-11-30, verified)
 
-The account runs Uberspace 7; migrating to 8 only if needed. Uberspace offers selectable Node.js versions (18/20/22 listed in the manual), long-running services via supervisord, and web backends that proxy through nginx, optionally per domain. WebSocket apps (e.g. Node-RED, Uptime Kuma) run there per the Uberspace lab guides. Decided: dedicated subdomain `battlemap.noinfo.de` (root path, no prefix handling). One supervisord service on port 3800; data in `~/battlemap-data`; no build on the host (see D8). Still to check on the account: Node version, WebSocket idle timeouts on the proxy, storage quota.
+The account runs Uberspace 7; migrating to 8 only if needed. Uberspace offers selectable Node.js versions (18/20/22 listed in the manual), long-running services via supervisord, and web backends that proxy through nginx, optionally per domain. WebSocket apps (e.g. Node-RED, Uptime Kuma) run there per the Uberspace lab guides. Decided: dedicated subdomain `battlemap.noinfo.de` (root path, no prefix handling). One supervisord service on port 3800; data in `~/battlemap-data`; no build on the host (see D8). Verified on the account (T0.1, T0.4d): Node.js 22, storage quota, WebSockets and idle behaviour through the proxy.
 
 ## D7 – Own sync server on y-protocols, stable Yjs 13 (2026-11-30)
 
