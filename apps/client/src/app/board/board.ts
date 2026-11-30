@@ -72,6 +72,11 @@ export class Board {
       this.tokenLayer = new Konva.Layer();
       this.stage.add(this.tokenLayer);
       this.setupZoom();
+      // Safety net: a press released anywhere drops the "picked up" outline.
+      this.stage.on('mouseup touchend', () => {
+        const meId = this.connection().me.id;
+        this.tokenNodes.forEach((node) => setTokenActive(node, meId, false));
+      });
 
       const resize = new ResizeObserver(() => {
         this.stage.size({ width: el.clientWidth, height: el.clientHeight });
@@ -154,7 +159,13 @@ export class Board {
       y: token.row * CELL,
       draggable: true,
     });
+    node.setAttr('token', token);
     renderTokenContent(node, token, this.connection().me.id);
+
+    // Picking a token up (press or touch) shows its ownership outline until it is released.
+    const meId = () => this.connection().me.id;
+    node.on('mousedown touchstart', () => setTokenActive(node, meId(), true));
+    node.on('mouseup touchend dragend', () => setTokenActive(node, meId(), false));
 
     node.on('mouseenter', () => (this.stage.container().style.cursor = 'grab'));
     node.on('mouseleave', () => (this.stage.container().style.cursor = ''));
@@ -212,22 +223,34 @@ export class Board {
 }
 
 /**
- * Outline shows ownership at a glance: green = yours, red (dashed) = someone else's,
- * white = unowned (GM tokens). The dash keeps it readable for red-green colour blindness.
+ * While a token is picked up, its outline hints at ownership: green = yours,
+ * red dashed = someone else's. The dash keeps it readable for red-green colour blindness.
+ * At rest every token has a plain white outline.
  */
 const OUTLINE = {
-  mine: { stroke: '#1f9d3a', dash: [] as number[] },
-  others: { stroke: '#d32f2f', dash: [6, 4] },
-  unowned: { stroke: '#ffffff', dash: [] as number[] },
+  rest: { stroke: '#ffffff', strokeWidth: 2, dash: [] as number[] },
+  mine: { stroke: '#1f9d3a', strokeWidth: 3, dash: [] as number[] },
+  others: { stroke: '#d32f2f', strokeWidth: 3, dash: [6, 4] },
 };
 
-function outlineFor(token: Token, meId: string) {
-  if (!token.ownerId) return OUTLINE.unowned;
+function outlineFor(token: Token, meId: string, active: boolean) {
+  if (!active || !token.ownerId) return OUTLINE.rest;
   return token.ownerId === meId ? OUTLINE.mine : OUTLINE.others;
 }
 
+/** Show or hide the ownership outline of a token node ("picked up" state). */
+function setTokenActive(node: Konva.Group, meId: string, active: boolean): void {
+  if (node.getAttr('active') === active) return;
+  node.setAttr('active', active);
+  const token = node.getAttr('token') as Token | undefined;
+  const body = node.findOne<Konva.Rect>('.body');
+  if (!token || !body) return;
+  const outline = outlineFor(token, meId, active);
+  body.setAttrs({ stroke: outline.stroke, strokeWidth: outline.strokeWidth, dash: outline.dash });
+}
+
 function renderTokenContent(node: Konva.Group, token: Token, meId: string): void {
-  const outline = outlineFor(token, meId);
+  const outline = outlineFor(token, meId, node.getAttr('active') === true);
   node.destroyChildren();
   const size = token.size * CELL;
   const inset = 3;
@@ -237,9 +260,10 @@ function renderTokenContent(node: Konva.Group, token: Token, meId: string): void
       y: inset,
       width: size - inset * 2,
       height: size - inset * 2,
+      name: 'body',
       fill: token.color,
       stroke: outline.stroke,
-      strokeWidth: 3,
+      strokeWidth: outline.strokeWidth,
       dash: outline.dash,
       cornerRadius: 6,
       shadowColor: '#000',

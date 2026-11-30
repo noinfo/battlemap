@@ -86,9 +86,10 @@ import { RoomConnection } from '../core/room-connection';
         />
 
         <p class="hint-bar">
-          <span class="legend mine">Green outline: your token</span> ·
-          <span class="legend others">red dashed: someone else's</span> · drag a token to move it ·
-          drag empty space to pan · scroll to zoom
+          Drag a token to move it – while you hold it, the outline shows
+          <span class="legend mine">yours</span> or
+          <span class="legend others">someone else's</span> · drag empty space to pan · scroll to
+          zoom
         </p>
 
         @if (toast(); as message) {
