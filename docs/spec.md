@@ -43,6 +43,7 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 4. **Tokens**: squares that snap to the grid and come in sizes 1×1, 2×2, 3×3… Owner assignment is advisory.
    - Either an uploaded image, or a **quick token**: a coloured square with initials/short label (e.g. for enemies).
    - Optional **name plate** on any token (toggle per token).
+   - **Ownership outline:** green = your token, red dashed = someone else's, white = unowned (GM). A legend is shown in the hint bar.
 5. **Fog of war**: a solid-colour overlay. The GM sees it translucent and players see it opaque. The GM uses brush/eraser and rectangle tools for manual reveal and re-hide. There is no line-of-sight logic. **Tokens (and their name plates) under the fog are hidden from players.**
 6. **Drawing (above fog)**: everyone draws here (freehand pen, colours, eraser). The GM chooses per stroke/tool whether to draw under or above the fog; players always draw above. There is a "clear drawings" action for the GM.
 7. **Movement paths**: visible to all.
