@@ -2,6 +2,13 @@ import { computed, signal } from '@angular/core';
 import {
   clampGridSize,
   copyLabel,
+  DEFAULT_SCENE_ID,
+  defaultScene,
+  resolveActiveSceneId,
+  resolveScenes,
+  sanitizeScene,
+  sceneOf,
+  type Scene,
   nextCopyName,
   DOC_KEYS,
   type GridSize,
@@ -48,17 +55,59 @@ export class RoomConnection {
   readonly playersMap = this.doc.getMap<PlayerIdentity>(DOC_KEYS.players);
   readonly settingsMap = this.doc.getMap<unknown>(DOC_KEYS.settings);
   readonly initiativeMap = this.doc.getMap<unknown>(DOC_KEYS.initiative);
+  readonly scenesMap = this.doc.getMap<Scene>(DOC_KEYS.scenes);
   private readonly provider: WebsocketProvider;
   private readonly undoManager: Y.UndoManager;
 
   readonly status = signal<ConnectionStatus>('connecting');
   /** True once the initial state has arrived from the server. */
   readonly synced = signal(false);
-  readonly tokens = signal<Token[]>([]);
-  readonly strokes = signal<Stroke[]>([]);
+  /** Tokens and drawings of all scenes. */
+  readonly allTokens = signal<Token[]>([]);
+  readonly allStrokes = signal<Stroke[]>([]);
   readonly players = signal<PlayerIdentity[]>([]);
-  /** Map size in squares (GM setting, shared). */
-  readonly grid = signal<GridSize>(clampGridSize(undefined));
+
+  /* ---------- scenes ---------- */
+  private readonly storedScenes = signal<Scene[]>([]);
+  private readonly settings = signal<{ legacyGrid: unknown; activeSceneId: unknown }>({
+    legacyGrid: undefined,
+    activeSceneId: undefined,
+  });
+  /** All scenes, oldest first (old rooms: just "Map 1"). */
+  readonly scenes = computed(() =>
+    resolveScenes(this.storedScenes(), this.settings().legacyGrid as Partial<GridSize>),
+  );
+  /** The scene everyone sees. */
+  readonly activeSceneId = computed(() =>
+    resolveActiveSceneId(this.scenes(), this.settings().activeSceneId),
+  );
+  /** GM only, local: a scene the GM is preparing while players still see the active one. */
+  private readonly previewSceneId = signal<string | null>(null);
+  /** The scene shown on this device. */
+  readonly viewSceneId = computed(() => {
+    const preview = this.previewSceneId();
+    return this.isGm() && preview && this.scenes().some((s) => s.id === preview)
+      ? preview
+      : this.activeSceneId();
+  });
+  readonly isPreviewing = computed(() => this.viewSceneId() !== this.activeSceneId());
+  readonly scene = computed<Scene>(
+    () => this.scenes().find((s) => s.id === this.viewSceneId()) ?? defaultScene(),
+  );
+  readonly activeScene = computed<Scene>(
+    () => this.scenes().find((s) => s.id === this.activeSceneId()) ?? defaultScene(),
+  );
+  /** Map size of the shown scene, in squares. */
+  readonly grid = computed<GridSize>(() => this.scene().grid, {
+    equal: (a, b) => a.cols === b.cols && a.rows === b.rows,
+  });
+  /** Tokens and drawings of the shown scene. */
+  readonly tokens = computed(() =>
+    this.allTokens().filter((t) => sceneOf(t) === this.viewSceneId()),
+  );
+  readonly strokes = computed(() =>
+    this.allStrokes().filter((s) => sceneOf(s) === this.viewSceneId()),
+  );
   readonly peers = signal<Peer[]>([]);
   readonly isGm = signal(false);
   private readonly initiativeState = signal<{
@@ -68,7 +117,7 @@ export class RoomConnection {
   }>({ entries: [], currentId: null, round: 0 });
   /** Initiative order with token names/pictures; entries of deleted tokens are left out. */
   readonly initiative = computed<InitiativeRow[]>(() => {
-    const tokens = new Map(this.tokens().map((t) => [t.id, t]));
+    const tokens = new Map(this.allTokens().map((t) => [t.id, t]));
     return this.initiativeState().entries.flatMap((entry): InitiativeRow[] => {
       if (entry.tokenId) {
         const token = tokens.get(entry.tokenId);
@@ -132,18 +181,21 @@ export class RoomConnection {
       if (isSynced) this.registerPlayer();
     });
 
-    this.observeMap(this.tokensMap, (values) => this.tokens.set(values));
+    this.observeMap(this.tokensMap, (values) => this.allTokens.set(values));
     this.observeMap(this.strokesMap, (values) =>
-      this.strokes.set(values.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))),
+      this.allStrokes.set(
+        values.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1)),
+      ),
     );
     this.observeMap(this.playersMap, (values) => this.players.set(values));
-    const updateGrid = () => {
-      const next = clampGridSize(this.settingsMap.get('grid') as Partial<GridSize> | undefined);
-      const current = this.grid();
-      if (next.cols !== current.cols || next.rows !== current.rows) this.grid.set(next);
-    };
-    this.settingsMap.observe(updateGrid);
-    updateGrid();
+    this.observeMap(this.scenesMap, (values) => this.storedScenes.set(values));
+    const updateSettings = () =>
+      this.settings.set({
+        legacyGrid: this.settingsMap.get('grid'),
+        activeSceneId: this.settingsMap.get('activeSceneId'),
+      });
+    this.settingsMap.observe(updateSettings);
+    updateSettings();
     const updateInitiative = () => {
       const entries = this.initiativeMap.get('entries');
       const currentId = this.initiativeMap.get('currentId');
@@ -158,7 +210,7 @@ export class RoomConnection {
     updateInitiative();
 
     this.undoManager = new Y.UndoManager(
-      [this.tokensMap, this.strokesMap, this.settingsMap, this.initiativeMap],
+      [this.tokensMap, this.strokesMap, this.settingsMap, this.initiativeMap, this.scenesMap],
       {
         captureTimeout: 400,
       },
@@ -261,7 +313,12 @@ export class RoomConnection {
 
   /** Creates a token on the first free square that fits it. */
   createToken(draft: Omit<Token, 'id' | 'col' | 'row'>): Token {
-    const token: Token = { ...draft, id: randomId(), ...this.firstFreeCell(draft.size) };
+    const token: Token = {
+      ...draft,
+      id: randomId(),
+      sceneId: this.viewSceneId(),
+      ...this.firstFreeCell(draft.size),
+    };
     this.doc.transact(() => this.tokensMap.set(token.id, token));
     return token;
   }
@@ -376,7 +433,7 @@ export class RoomConnection {
   setGridSize(size: GridSize): void {
     const next = clampGridSize(size);
     this.doc.transact(() => {
-      this.settingsMap.set('grid', next);
+      this.updateScene(this.viewSceneId(), { grid: next });
       for (const t of this.tokensOutside(next)) {
         const fitSize = Math.min(t.size, next.cols, next.rows);
         this.tokensMap.set(t.id, {
@@ -483,7 +540,13 @@ export class RoomConnection {
   /* ---------- drawing ---------- */
 
   addStroke(stroke: Omit<Stroke, 'id' | 'authorId' | 'createdAt'>): void {
-    const full: Stroke = { ...stroke, id: randomId(), authorId: this.me.id, createdAt: Date.now() };
+    const full: Stroke = {
+      ...stroke,
+      id: randomId(),
+      sceneId: this.viewSceneId(),
+      authorId: this.me.id,
+      createdAt: Date.now(),
+    };
     this.doc.transact(() => this.strokesMap.set(full.id, full));
   }
 
@@ -492,9 +555,82 @@ export class RoomConnection {
     this.doc.transact(() => ids.forEach((id) => this.strokesMap.delete(id)));
   }
 
-  /** GM: wipe the whole board (undoable). */
+  /** GM: wipe all drawings of the shown scene (undoable). */
   clearStrokes(): void {
-    this.deleteStrokes([...this.strokesMap.keys()]);
+    this.deleteStrokes(this.strokes().map((s) => s.id));
+  }
+
+  /* ---------- scenes ---------- */
+
+  /**
+   * Rooms from before scenes have no stored scenes: write the default scene ("Map 1", old map
+   * size) the first time scenes are changed, so it doesn't disappear next to the new ones.
+   * Must run inside a transaction.
+   */
+  private materializeScenes(): void {
+    if (this.scenesMap.size === 0) {
+      this.scenesMap.set(
+        DEFAULT_SCENE_ID,
+        defaultScene(this.settingsMap.get('grid') as Partial<GridSize> | undefined),
+      );
+    }
+  }
+
+  /** Merges changes into a scene (undefined values remove a field, e.g. the background). */
+  updateScene(id: string, changes: Partial<Omit<Scene, 'id'>>): void {
+    this.doc.transact(() => {
+      this.materializeScenes();
+      const current = this.scenesMap.get(id) ?? this.scenes().find((s) => s.id === id);
+      if (!current) return;
+      const merged: Partial<Scene> & { id: string } = { ...current, ...changes, id };
+      for (const key of Object.keys(merged) as (keyof Scene)[]) {
+        if (merged[key] === undefined) delete merged[key];
+      }
+      this.scenesMap.set(id, sanitizeScene(merged));
+    });
+  }
+
+  /** GM: new scene (empty grid or with a picture). Returns its id. */
+  createScene(init: Partial<Omit<Scene, 'id' | 'createdAt'>> = {}): string {
+    const id = randomId();
+    const name = init.name?.trim() || `Map ${this.scenes().length + 1}`;
+    this.doc.transact(() => {
+      this.materializeScenes();
+      this.scenesMap.set(
+        id,
+        sanitizeScene({ ...init, id, name, createdAt: Date.now(), grid: init.grid ?? this.grid() }),
+      );
+    });
+    return id;
+  }
+
+  /** GM: delete a scene with its tokens and drawings (undoable). The last scene stays. */
+  deleteScene(id: string): void {
+    const scenes = this.scenes();
+    if (scenes.length <= 1) return;
+    const remaining = scenes.filter((s) => s.id !== id);
+    this.doc.transact(() => {
+      this.materializeScenes();
+      this.scenesMap.delete(id);
+      for (const t of this.allTokens()) if (sceneOf(t) === id) this.tokensMap.delete(t.id);
+      for (const s of this.allStrokes()) if (sceneOf(s) === id) this.strokesMap.delete(s.id);
+      if (this.activeSceneId() === id) this.settingsMap.set('activeSceneId', remaining[0]!.id);
+    });
+    if (this.previewSceneId() === id) this.previewSceneId.set(null);
+  }
+
+  /** GM: show a scene to everyone. */
+  setActiveScene(id: string): void {
+    this.doc.transact(() => {
+      this.materializeScenes();
+      this.settingsMap.set('activeSceneId', id);
+    });
+    this.previewSceneId.set(null);
+  }
+
+  /** GM: look at / prepare a scene without changing what the players see (null = back to live). */
+  previewScene(id: string | null): void {
+    this.previewSceneId.set(id === this.activeSceneId() ? null : id);
   }
 
   destroy(): void {

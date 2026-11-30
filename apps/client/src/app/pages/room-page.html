@@ -18,6 +18,9 @@
       <span class="room-name" title="Room name – share the link from your address bar">
         {{ roomId() }}
       </span>
+      <span class="scene-name" title="The map everyone sees right now">
+        <app-icon name="scenes" /> {{ conn.activeScene().name }}
+      </span>
 
       <span class="spacer"></span>
 
@@ -134,16 +137,21 @@
       @if (conn.isGm()) {
         <button
           type="button"
-          (click)="mapSizeDialogOpen.set(true)"
-          [title]="
-            'GM: change how many squares the map has (now ' +
-            conn.grid().cols +
-            ' × ' +
-            conn.grid().rows +
-            ')'
-          "
+          [class.selected]="sidePanel() === 'scenes'"
+          [attr.aria-pressed]="sidePanel() === 'scenes'"
+          (click)="toggleSidePanel('scenes')"
+          title="GM: maps of this room – create, prepare in private, show to everyone"
         >
-          <app-icon name="grid" /> Map size
+          <app-icon name="scenes" /> Scenes
+        </button>
+        <button
+          type="button"
+          [class.selected]="sidePanel() === 'setup'"
+          [attr.aria-pressed]="sidePanel() === 'setup'"
+          (click)="toggleSidePanel('setup')"
+          title="GM: map size, map picture, lining it up with the grid, grid lines"
+        >
+          <app-icon name="grid" /> Map setup
         </button>
         <button
           type="button"
@@ -262,11 +270,43 @@
           [drawShape]="drawShape()"
           [drawFill]="drawFill()"
           [snap]="snap()"
+          [alignMode]="sidePanel() === 'setup'"
           [selectedTokenId]="selectedTokenId()"
           (selectedTokenIdChange)="onTokenSelected($event)"
           (movedOthersToken)="movedOthersToken($event.ownerName)"
         />
       </div>
+
+      @if (conn.isPreviewing()) {
+        <div class="preview-banner" role="status">
+          <app-icon name="eye" />
+          <span>
+            You’re preparing <strong>{{ conn.scene().name }}</strong> – players still see
+            <strong>{{ conn.activeScene().name }}</strong>.
+          </span>
+          <button type="button" class="primary" (click)="showSceneToEveryone(conn)">
+            Show to everyone
+          </button>
+          <button type="button" (click)="conn.previewScene(null)">Back to live scene</button>
+        </div>
+      }
+
+      @if (sidePanel() === 'scenes') {
+        <app-scenes-panel
+          [connection]="conn"
+          (closed)="sidePanel.set(null)"
+          (created)="onSceneCreated($event.withPicture)"
+          (deleted)="notifyUndoable(conn, 'Scene “' + $event + '” deleted.')"
+          (shown)="showToast({ message: $event + ' is now shown to everyone.' })"
+        />
+      }
+      @if (sidePanel() === 'setup') {
+        <app-map-setup-panel
+          [connection]="conn"
+          (closed)="sidePanel.set(null)"
+          (notify)="notifyUndoable(conn, $event)"
+        />
+      }
 
       @if (panelOpen()) {
         <app-token-panel
@@ -298,14 +338,6 @@
           </button>
         }
       </div>
-    }
-
-    @if (mapSizeDialogOpen()) {
-      <app-map-size-dialog
-        [connection]="conn"
-        (closed)="mapSizeDialogOpen.set(false)"
-        (applied)="onMapResized(conn)"
-      />
     }
 
     @if (gmDialogOpen()) {

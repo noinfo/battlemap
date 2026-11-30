@@ -91,3 +91,16 @@ same risk, and building Angular on a shared host is heavy anyway.
 - Names, colours and pictures are read live from the tokens, so renaming a token updates the list; entries of deleted
   tokens are hidden and dropped on the next change.
 - Drag & drop uses `@angular/cdk/drag-drop` (mouse and touch), with a grip handle so the list still scrolls on phones.
+
+## D13 – Scenes as a flat `sceneId`; the picture is aligned to the grid, not the other way round (2026-11-30)
+
+- Scenes live in a `scenes` map (name, map size, background picture, grid look). Tokens and drawings get a `sceneId`
+  instead of being nested per scene: the existing flat maps, observers, undo and tests stay as they are, and scene
+  switching is just a filter.
+- A room without stored scenes (every new room) has one default scene "Map 1"; items without `sceneId` belong to it.
+  The first scene change writes that default scene, so it never disappears next to new ones.
+- The active scene is shared (`settings.activeSceneId`); the GM's private preview of another scene is local only.
+- Grid alignment: board squares are always 50 px at the origin; the picture gets an offset and scale. Tokens, drawings,
+  fog and paths therefore always line up with the squares, whatever the picture looks like.
+- Map pictures are compressed in the browser until they're below ~950 KB (WebP, JPEG fallback), so a web-server upload
+  limit (nginx defaults to 1 MB) can't get in the way. The server limit is 10 MB.

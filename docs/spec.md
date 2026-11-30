@@ -30,14 +30,26 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 
 ## Maps / scenes
 
-- A room holds **multiple maps (scenes)**. Each scene has its own background, grid, drawings, tokens, fog and paths.
-- Scenes can be **prepared** in advance, **created on the fly** (empty grid), or created by **uploading an image live** during play.
-- The GM switches the active scene. **Everyone always sees the same (active) scene**; players can't browse other scenes.
+- A room holds **multiple maps (scenes)**. Each scene has its own map size, background picture, grid look, tokens and
+  drawings (later also fog and paths). A new room starts with one scene, "Map 1" (D13).
+- GM **"Scenes"** panel: new empty scene, new scene **from a map picture**, rename, delete (with its tokens and drawings;
+  undoable; the last scene can't be deleted).
+- The GM switches the active scene with **"Show to everyone"**. **Everyone always sees the active scene**; players can't
+  browse other scenes. The toolbar shows the active scene's name to everyone.
+- **Preparing in private:** the GM can open another scene (new scenes open this way automatically) and set it up while
+  players still see the live one. A banner says so, with "Show to everyone" and "Back to live scene".
+- GM **"Map setup"** panel for the shown scene: map size, map picture (choose / replace / remove), lining the picture
+  up with the grid, and grid lines (colour, visibility). While it's open, the picture can be dragged on the map.
+- **Without a picture** a scene is plain white paper with a grid – exactly the wet-erase-mat behaviour from before.
 
 ## Board layers (bottom → top)
 
-1. **Background** (optional): an image uploaded by the GM. It can be moved and scaled.
-2. **Grid**: a square grid that can be moved and resized independently so it lines up with any grid already in the image.
+1. **Background** (optional): a map picture uploaded by the GM. Large pictures are scaled down in the browser
+   (≤ 4096 px per side, safe for iPads) and compressed below ~1 MB. It can be moved and scaled.
+2. **Grid**: squares stay fixed; the **picture is moved and scaled to match them** (D13), so tokens, drawings and fog
+   always sit on clean squares. Tools: "squares across in the picture", size ±0.5 % / ±5 %, drag the picture, nudge
+   arrows, "top-left corner", "map size to picture". Grid lines: colour (light/dark/white/custom) and visibility 0–100 %
+   (square labels follow; 0 % hides them, e.g. when the picture has its own squares).
    - **Map size** (GM): number of squares across and down (2–40 each), shared with everyone and undoable. Tokens outside a smaller map are moved to the edge.
    - Coordinates use letters on one axis and numbers on the other (e.g. `C7`).
    - Implemented: labels along the edges plus a small, subtle label (e.g. `C7`) in the top-left corner of every square. Planned: a setting to choose edges only / every square / off.

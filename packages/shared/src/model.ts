@@ -5,7 +5,9 @@
  *   doc.getMap('tokens')   → id → Token          (plain JSON values, replaced as a whole on change)
  *   doc.getMap('strokes')  → id → Stroke
  *   doc.getMap('players')  → player id → PlayerIdentity (everyone who ever joined; for names/owners)
- *   doc.getMap('settings') → 'grid' → GridSize
+ *   doc.getMap('scenes')   → scene id → Scene (see scenes.ts; empty in rooms from before scenes)
+ *   doc.getMap('settings') → 'activeSceneId' → string; legacy 'grid' → GridSize (map size of the
+ *                            default scene in rooms from before scenes)
  *   doc.getMap('initiative') → 'entries' → InitiativeEntry[], 'currentId' → string | null,
  *                              'round' → number
  *
@@ -21,6 +23,7 @@ export const DOC_KEYS = {
   players: 'players',
   settings: 'settings',
   initiative: 'initiative',
+  scenes: 'scenes',
 } as const;
 
 /**
@@ -62,6 +65,8 @@ export const TOKEN_SIZES = [1, 2, 3, 4] as const;
 
 export interface Token {
   id: string;
+  /** Scene the token is on; missing = default scene (rooms from before scenes). */
+  sceneId?: string;
   /** Top-left cell. */
   col: number;
   row: number;
@@ -91,6 +96,8 @@ export type StrokeShape = 'free' | 'line' | 'rect' | 'ellipse';
  */
 export interface Stroke {
   id: string;
+  /** Scene the drawing is on; missing = default scene. */
+  sceneId?: string;
   /** Missing in strokes from older versions = 'free'. */
   shape?: StrokeShape;
   points: number[];
@@ -155,4 +162,7 @@ export interface ImageUploadResponse {
 
 /** Token pictures are cropped/resized in the browser before upload. */
 export const TOKEN_IMAGE_SIZE = 256;
-export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+/** Map pictures are scaled down in the browser to at most this many pixels on the long side. */
+export const MAP_IMAGE_MAX_SIDE = 4096;
+/** Upload limit (map pictures; token pictures are much smaller). */
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;

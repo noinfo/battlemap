@@ -358,3 +358,45 @@ button.initiative-button {
     margin-left: 0.25rem;
   }
 }
+
+.scene-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tools button.selected {
+  background: #e3ecfd;
+  border-color: var(--primary);
+  color: #1d4fa8;
+}
+
+.preview-banner {
+  position: absolute;
+  top: 0.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: calc(100% - 1rem);
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  background: #1d4fa8;
+  color: #fff;
+  box-shadow: var(--shadow);
+
+  button {
+    min-height: 2.2rem;
+    padding: 0.3rem 0.7rem;
+  }
+}

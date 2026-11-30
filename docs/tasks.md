@@ -1,68 +1,94 @@
-# Battlemap – Task Plan (v0.4)
+# Battlemap – Task Plan (v0.7, 2026-11-30)
 
-See `docs/decisions.md` for the decisions behind the stack.
+See `docs/decisions.md` for the decisions behind the stack. Mirrored in the claude.ai project as `plan/tasks.md`.
+Live: https://battlemap.noinfo.de · Legend: `[x]` done · `[ ]` open · `[~]` partly done · _(later)_ deferred
+
+## Priorities (set 2026-11-30)
+
+Work through these in order:
+
+1. ~~**Scenes & maps:** T0.3b data model with scenes → T1.4 scenes → T1.6 background upload → T1.7 grid alignment to the image~~ ✅ done 2026-11-30
+2. **Fog of war:** T2.5 fog → T2.2 GM drawing layer under/above fog
+3. **Ping:** T1.12 ping/pointer with fade-out
+4. **Movement paths:** T2.4 paths, cleared on next turn
+
+Alongside: **iPads must work well** (T1.13) – check every new feature with touch on iPad Safari.
+
+**Later (not off the table):** phone controller view (Phase 3), handouts (T2.6, T4.4), linting (T0.4e), coordinate display modes (T1.8b), Phase 4 polish and extras.
+
+## Status at a glance (2026-11-30)
+
+- **Phase 0 – Foundations:** done except linting and the data-model extensions for fog/paths/handouts.
+- **Phase 1 – Shared board:** rooms, GM role, tokens, sync/rejoin, persistence, pan & zoom, scenes, map pictures and grid alignment done. Open: coordinate display setting, ping.
+- **Phase 2 – Table tools:** drawing + shapes and initiative done. Open: fog of war, GM under-fog layer, movement paths, handouts.
+- **Phase 3 – Phone controller:** deferred (basic phone usability – compact toolbar, pinch zoom, bottom-sheet panels – already exists).
+- **Phase 4/5:** automated group test done; real session with the group still to come.
 
 ## Phase 0 – Foundations
 
-- [x] T0.1 Verify Uberspace setup on the real account (Uberspace 7): Node.js 22, subdomain battlemap.noinfo.de, storage quota (WebSocket check happens in T0.4d)
+- [x] T0.1 Verify Uberspace setup on the real account (Uberspace 7): Node.js 22, subdomain battlemap.noinfo.de, storage quota (WebSocket check done in T0.4d)
 - [x] T0.2 Choose the stack: Angular + Node/TS monorepo, Yjs + y-websocket, Konva (D2–D5)
-- [ ] T0.3 Data model as Yjs document structure: Room, Scene, Background, Grid, Token (image | quick; optional name plate), Stroke (layer: under/above fog), FogMask, Path, InitiativeEntry, Handout; plus awareness state (presence, pings, live drags). Decide server persistence for Yjs docs and storage for uploaded images.
+- [~] T0.3 Data model as Yjs document structure
+  - [x] T0.3a Tokens, strokes, players, settings (grid size), initiative; awareness for presence, live drags, live drawing. Persistence decided: one Yjs file per room (D7); uploads content-addressed per room (D10)
+  - [x] T0.3b Scenes: `scenes` map (name, map size, background picture, grid look), `sceneId` on tokens and drawings, active scene in settings; rooms without stored scenes have the default scene "Map 1" (D13)
+  - [ ] T0.3c FogMask, Path; ping in awareness (Handout later) – with priorities 2–4
 - [x] T0.4a Project scaffold: npm workspaces (`packages/shared`, `apps/server`, `apps/client`), strict TS, Prettier
 - [x] T0.4b Deployment for Uberspace: CI builds a self-contained release to the `deploy` branch; supervisord service + `update.sh` (`docs/deploy-uberspace.md`, D8)
-- [x] T0.4d First deployment to https://battlemap.noinfo.de; check WebSocket through the Uberspace proxy and idle behaviour
 - [x] T0.4c CI: build, format check, unit tests, sync smoke test against the release bundle
-- [ ] T0.4e Linting (ESLint/oxlint)
+- [x] T0.4d First deployment to https://battlemap.noinfo.de; WebSocket through the Uberspace proxy and idle behaviour checked
+- [ ] T0.4e _(later)_ Linting (ESLint/oxlint)
 - [x] T0.5 UX baseline: icon + label buttons with tooltips (icon-only on phones), per-tool hint bar, undo/redo via Y.UndoManager (own changes only), connection status, toasts with Undo
-- [x] T0.7 App icon: favicon (SVG + ICO), home-screen icons and web manifest; unhashed public assets cached for one day only
 - [x] T0.6 Spike: Yjs + Konva prototype – grid with coordinates, quick tokens with name plates, live drag via awareness, ownership toast, presence list, connection status, rejoin from localStorage, file persistence (verified by `scripts/sync-smoke-test.mjs` and a two-browser test)
+- [x] T0.7 _(added)_ App icon: favicon (SVG + ICO), home-screen icons and web manifest; unhashed public assets cached for one day only; malformed URLs no longer crash the server
 
 ## Phase 1 – Shared board (MVP core)
 
-- [x] T1.1 Rooms: create room, player link, GM password (first GM sets it, others log in; remembered per device); players join with name and colour
-- [x] T1.1a Leave room button; recent rooms on the start page (rejoin as same player, remove from list)
-- [ ] T1.2 Real-time sync + robust rejoin (identity in localStorage, auto-reconnect, resync)
-- [ ] T1.3 Server-side persistence of rooms and scenes
-- [ ] T1.4 Scenes: create empty, create from upload, list, GM switches the active scene for everyone
-- [ ] T1.5 Pan & zoom
-- [ ] T1.6 Background upload; move and scale
-- [x] T1.7a GM sets the map size (columns × rows, 2–40), undoable; tokens outside are moved to the edge
-- [ ] T1.7 Grid layer: size, offset, colour; alignment mode to match the image grid
+- [x] T1.1 Rooms: create room, player link, GM password (first GM sets it, others log in; scrypt hash, rate-limited; remembered per device); players join with name and colour
+- [x] T1.1a _(added)_ Leave room button; recent rooms on the start page (rejoin as same player, remove from list)
+- [x] T1.2 Real-time sync + robust rejoin: identity in localStorage, y-websocket auto-reconnect with backoff plus immediate reconnect on tab focus / network back, offline edits merge in (covered by smoke test incl. server restart and group test incl. dropout)
+- [x] T1.3 Server-side persistence of rooms: one Yjs file per room, debounced atomic writes, flushed on shutdown (scenes live in the room document, so they are persisted too)
+- [x] T1.4 Scenes (GM "Scenes" panel): new empty scene or from a map picture, rename, delete with its tokens and drawings (undoable, last scene stays), "Show to everyone"; the GM can open another scene to prepare it in private (banner: "players still see …"); everyone sees the active scene's name in the toolbar
+- [x] T1.5 Pan & zoom: drag empty space to pan (move tool), mouse wheel and two-finger pinch zoom (0.3×–3×)
+- [x] T1.6 Background picture per scene (GM "Map setup"): upload, replace, remove; scaled down in the browser (≤ 4096 px, iPad canvas-safe, compressed below ~950 KB so proxy upload limits don't matter); drawn under the grid, the grid's white paper is left out
+- [x] T1.7a _(added)_ GM sets the map size (columns × rows, 2–40), undoable; tokens outside are moved to the edge (now per scene, in "Map setup")
+- [x] T1.7 Grid alignment: instead of bending the grid, the picture is moved and scaled to match it – "squares across in the picture", size ±0.5 %/±5 %, drag the picture on the map, nudge arrows, "top-left corner", "map size to picture"; grid line colour (light/dark/white/custom) and visibility 0–100 % (square labels follow)
 - [x] T1.8a Grid coordinates on the edges + subtle label in every square
-- [ ] T1.8b Coordinate display modes (edges / every square / off) as a setting
+- [ ] T1.8b _(later)_ Coordinate display modes (edges / every square / off) as a setting
 - [x] T1.9 Tokens: token panel to add/edit/delete; picture upload or initials, colour, sizes 1×1–4×4, snap to grid; several per player; GM assigns owners (or none for enemies)
-- [x] T1.9a Picture cropper: choose the visible square part before uploading
-- [x] T1.9b Token colours: white, transparent, custom colour picker (also for drawing)
+- [x] T1.9a _(added)_ Picture cropper: choose the visible square part before uploading (drag, corner handle or slider; touch-friendly)
+- [x] T1.9b _(added)_ Token colours: white, transparent, custom colour picker (also for drawing); light tokens stay readable
 - [x] T1.10 Optional name plates on tokens
-- [x] T1.10a Duplicate tokens with automatic numbering (Rat → Rat 1 → Rat 2), placed next to the original
-- [x] T1.11 Token moving with ownership warning (non-blocking) + ownership outline while held
-- [ ] T1.12 Ping/pointer with fade-out (awareness)
+- [x] T1.10a _(added)_ Duplicate tokens with automatic numbering (Rat → Rat 1 → Rat 2), placed next to the original
+- [x] T1.11 Token moving with ownership warning (non-blocking) + ownership outline while held (green = yours, red dashed = someone else's)
+- [ ] T1.12 **(priority 3)** Ping/pointer with fade-out (awareness)
+- [~] T1.13 _(added, ongoing)_ iPad works well: touch drag/draw/pinch, panels and dialogs in iPad Safari (portrait + landscape), no accidental page zoom/scroll; check with each new feature. Scenes/map setup checked with an emulated iPad (Chrome, touch, iPad viewport); a check on a real iPad in Safari is still to do
 
 ## Phase 2 – Table tools
 
-- [x] T2.1 Freehand drawing for all: 6 colours, 3 widths, stroke eraser, live preview while drawing, GM "Clear drawings" (undoable)
-- [x] T2.1b Shapes: line, rectangle, circle (outline/filled), snap to grid, live measurement in squares, 8 colours
-- [ ] T2.2 GM drawing layer choice (under / above fog)
-- [x] T2.3 Initiative tracker: drag & drop list (mouse + touch), add all/single tokens or free text, start/next/previous with round counter, tap to give the turn, gold ring on the map; editable by everyone, undoable
-- [ ] T2.4 Movement paths: capture squares while dragging, render for all, clear on next turn (fallback: next move / manual)
-- [ ] T2.5 Fog of war: solid overlay, GM translucency, reveal/hide brush + rectangle tool; hide tokens under fog in player view (client-side, D1)
-- [ ] T2.6 Handouts: upload, reveal to all, viewer
+- [x] T2.1 Freehand drawing for all: colours, 3 widths, whole-stroke eraser, live preview while drawing, GM "Clear drawings" (undoable; per scene)
+- [x] T2.1b _(added)_ Shapes: line, rectangle, circle (outline/filled), snap to half squares with on/off toggle, live measurement in squares, 8 colours + custom; settings remembered per device
+- [ ] T2.2 **(priority 2)** GM drawing layer choice (under / above fog) (needs T2.5)
+- [x] T2.3 Initiative tracker: drag & drop list (mouse + touch), add all/single tokens or free text, start/next/previous with round counter, tap to give the turn, gold ring on the map, toolbar shows whose turn it is; editable by everyone, undoable
+- [ ] T2.4 **(priority 4)** Movement paths: capture squares while dragging, render for all, clear on next turn (fallback: next move / manual)
+- [ ] T2.5 **(priority 2)** Fog of war: solid overlay, GM translucency, reveal/hide brush + rectangle tool; hide tokens under fog in player view (client-side, D1)
+- [ ] T2.6 _(later)_ Handouts: upload, reveal to all, viewer
 
-## Phase 3 – Phone controller
+## Phase 3 – Phone controller _(later)_
 
 - [ ] T3.1 Mobile layout: pick own token, zoomed view around it
-- [ ] T3.2 Path input by tapping squares
-- [ ] T3.3 Path input by text (`C4 D5 E5`), with validation and preview
-- [ ] T3.4 Ping from phone
+- [ ] T3.2 Path input by tapping squares (needs T2.4)
+- [ ] T3.3 Path input by text (`C4 D5 E5`), with validation and preview (coordinate parser exists in `packages/shared/src/coords.ts`)
+- [ ] T3.4 Ping from phone (needs T1.12)
 
-## Phase 4 – Polish & extras
+## Phase 4 – Polish & extras _(later)_
 
-- [ ] T4.1 Scene preparation workflow (prepare maps before the session, reorder, duplicate)
+- [ ] T4.1 Scene preparation workflow (reorder, duplicate scenes) – preparing in private already exists (T1.4)
 - [ ] T4.2 Usability pass: hints, tooltips, first-time guidance; test with a non-technical player
 - [ ] T4.3 Dice roller with shared log (optional)
 - [ ] T4.4 Private handouts
 
 ## Phase 5 – Reality check
 
-- [x] T4.5 Group test: GM + 6 players acting concurrently incl. dropout/rejoin (`npm run test:group`, in CI) + 6 real browsers
-- [ ] T5.1 Test session with the group (including the iPad + phone setup and the GM screen share to BBB)
+- [x] T4.5 _(added)_ Group test: GM + 6 players acting concurrently incl. dropout/rejoin (`npm run test:group`, in CI) + 6 real browsers
+- [ ] T5.1 Test session with the group (including the iPad setup and the GM screen share to BBB) – after priorities 1–4
 - [ ] T5.2 Collect feedback, re-prioritise

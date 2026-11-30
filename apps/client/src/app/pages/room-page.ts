@@ -24,7 +24,8 @@ import { IdentityService, PLAYER_COLORS } from '../core/identity.service';
 import { RoomConnection } from '../core/room-connection';
 import { GmDialog } from '../room/gm-dialog';
 import { InitiativePanel } from '../room/initiative-panel';
-import { MapSizeDialog } from '../room/map-size-dialog';
+import { MapSetupPanel } from '../room/map-setup-panel';
+import { ScenesPanel } from '../room/scenes-panel';
 import { TokenPanel } from '../room/token-panel';
 import { ColorPicker } from '../ui/color-picker';
 import { isHexColor } from '../ui/colors';
@@ -73,7 +74,8 @@ const SHAPE_HINTS: Record<StrokeShape, string> = {
     RouterLink,
     TokenPanel,
     GmDialog,
-    MapSizeDialog,
+    MapSetupPanel,
+    ScenesPanel,
     InitiativePanel,
     ColorPicker,
     Icon,
@@ -141,10 +143,13 @@ export class RoomPage implements OnDestroy {
           .find((t) => t.id === id)
       : undefined;
   });
-  readonly panelOpen = computed(() => this.addingToken() || this.selectedToken() !== undefined);
+  readonly panelOpen = computed(
+    () => this.sidePanel() === null && (this.addingToken() || this.selectedToken() !== undefined),
+  );
 
   readonly gmDialogOpen = signal(false);
-  readonly mapSizeDialogOpen = signal(false);
+  /** GM side panels (right side, like the token panel – only one at a time). */
+  readonly sidePanel = signal<'scenes' | 'setup' | null>(null);
   readonly initiativeOpen = signal(false);
   readonly currentTurnName = computed(() => {
     const conn = this.connection();
@@ -210,6 +215,7 @@ export class RoomPage implements OnDestroy {
   }
 
   openNewToken(): void {
+    this.sidePanel.set(null);
     if (this.narrow) this.initiativeOpen.set(false);
     this.tool.set('move');
     this.selectedTokenId.set(undefined);
@@ -217,6 +223,7 @@ export class RoomPage implements OnDestroy {
   }
 
   onTokenSelected(id: string | undefined): void {
+    if (id) this.sidePanel.set(null);
     if (id && this.narrow) this.initiativeOpen.set(false);
     this.addingToken.set(false);
     this.selectedTokenId.set(id);
@@ -249,11 +256,32 @@ export class RoomPage implements OnDestroy {
     });
   }
 
-  onMapResized(conn: RoomConnection): void {
-    const { cols, rows } = conn.grid();
+  toggleSidePanel(panel: 'scenes' | 'setup'): void {
+    const open = this.sidePanel() === panel ? null : panel;
+    this.sidePanel.set(open);
+    if (open) {
+      this.closePanel();
+      this.tool.set('move');
+      if (this.narrow) this.initiativeOpen.set(false);
+    }
+  }
+
+  /** Toast with Undo for GM scene/map changes. */
+  notifyUndoable(conn: RoomConnection, message: string): void {
+    this.showToast({ message, action: { label: 'Undo', run: () => conn.undo() } });
+  }
+
+  showSceneToEveryone(conn: RoomConnection): void {
+    conn.setActiveScene(conn.viewSceneId());
+    this.showToast({ message: `${conn.activeScene().name} is now shown to everyone.` });
+  }
+
+  onSceneCreated(withPicture: boolean): void {
+    this.sidePanel.set('setup');
     this.showToast({
-      message: `Map is now ${cols} × ${rows} squares.`,
-      action: { label: 'Undo', run: () => conn.undo() },
+      message: withPicture
+        ? 'New scene opened here – line the picture up with the grid. Players still see the live scene.'
+        : 'New scene opened here. Players still see the live scene.',
     });
   }
 

@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import {
   API_PATH,
+  MAP_IMAGE_MAX_SIDE,
   MAX_UPLOAD_BYTES,
   TOKEN_IMAGE_SIZE,
   type GmErrorCode,
@@ -52,6 +53,19 @@ export class ApiService {
     rememberGm(roomId, false);
   }
 
+  /** Uploads a map picture for a scene background. */
+  async uploadMapImage(roomId: string, file: Blob): Promise<UploadedMap> {
+    const { blob, width, height } = await toMapImage(file);
+    if (blob.size > MAX_UPLOAD_BYTES) throw new Error('Picture is too large');
+    const res = await fetch(`${API_PATH}/rooms/${roomId}/images`, {
+      method: 'POST',
+      headers: { 'content-type': blob.type || 'application/octet-stream' },
+      body: blob,
+    });
+    if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
+    return { url: ((await res.json()) as ImageUploadResponse).url, width, height };
+  }
+
   /**
    * Cuts the chosen square out of the picture (centred square if none given), scales it down
    * and uploads it. Returns its URL.
@@ -66,6 +80,67 @@ export class ApiService {
     });
     if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
     return ((await res.json()) as ImageUploadResponse).url;
+  }
+}
+
+export interface UploadedMap {
+  url: string;
+  width: number;
+  height: number;
+}
+
+/** iPad Safari refuses canvases larger than about 16.7 million pixels. */
+const MAX_CANVAS_PIXELS = 16_000_000;
+/**
+ * Web servers in front of the app often refuse request bodies over 1 MB (nginx default), so
+ * map pictures are compressed until they fit comfortably below that.
+ */
+const MAP_TARGET_BYTES = 950 * 1024;
+
+/**
+ * Scales a map picture down (long side ≤ 4096 px, canvas-safe on iPads) and re-encodes it,
+ * stepping quality and size down until it is small enough to upload anywhere.
+ */
+async function toMapImage(file: Blob): Promise<{ blob: Blob; width: number; height: number }> {
+  const bitmap = await createImageBitmap(file);
+  const encodeAt = async (maxSide: number, quality: number) => {
+    const bySide = maxSide / Math.max(bitmap.width, bitmap.height);
+    const byPixels = Math.sqrt(MAX_CANVAS_PIXELS / (bitmap.width * bitmap.height));
+    const scale = Math.min(1, bySide, byPixels);
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas not available');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    const encode = (type: string, q: number) =>
+      new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, q));
+    // WebP keeps maps small; browsers without WebP encoding (older Safari) get JPEG.
+    const webp = await encode('image/webp', quality);
+    const blob = webp && webp.type === 'image/webp' ? webp : await encode('image/jpeg', quality);
+    canvas.width = canvas.height = 0; // free memory right away (matters on iPads)
+    if (!blob) throw new Error('Could not convert picture');
+    return { blob, width, height };
+  };
+  try {
+    const steps: [number, number][] = [
+      [MAP_IMAGE_MAX_SIDE, 0.85],
+      [MAP_IMAGE_MAX_SIDE, 0.7],
+      [3072, 0.7],
+      [2048, 0.7],
+      [1536, 0.65],
+    ];
+    let result = await encodeAt(...steps[0]!);
+    for (const step of steps.slice(1)) {
+      if (result.blob.size <= MAP_TARGET_BYTES) break;
+      result = await encodeAt(...step);
+    }
+    return result;
+  } finally {
+    bitmap.close();
   }
 }
 

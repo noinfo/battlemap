@@ -159,7 +159,7 @@ async function apiTests() {
   check(fake.status === 415, 'non-image upload rejected');
   const big = await fetch(`${BASE}/api/rooms/${ROOM}/images`, {
     method: 'POST',
-    body: Buffer.alloc(3 * 1024 * 1024),
+    body: Buffer.alloc(11 * 1024 * 1024),
   });
   check(big.status === 413, 'oversized upload rejected');
   check(

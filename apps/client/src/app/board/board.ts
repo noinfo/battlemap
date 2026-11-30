@@ -12,7 +12,13 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import type { Stroke, StrokeShape, Token } from '@battlemap/shared';
+import {
+  gridStyleOf,
+  type SceneBackground,
+  type Stroke,
+  type StrokeShape,
+  type Token,
+} from '@battlemap/shared';
 import Konva from 'konva';
 import type { RoomConnection } from '../core/room-connection';
 import { CELL, createGridLayer, LABEL_MARGIN } from './grid-layer';
@@ -64,6 +70,8 @@ export class Board {
   readonly drawFill = input(false);
   /** Shapes snap to grid intersections (freehand never snaps). */
   readonly snap = input(true);
+  /** GM map setup: the background picture can be dragged into place; tokens are locked. */
+  readonly alignMode = input(false);
   /** Token shown in the token panel. Tap a token to select it, tap empty space to deselect. */
   readonly selectedTokenId = model<string | undefined>(undefined);
   /** Emitted after moving a token that belongs to someone else (advisory ownership). */
@@ -74,6 +82,8 @@ export class Board {
 
   private stage!: Konva.Stage;
   private gridLayer: Konva.Layer | undefined;
+  private backgroundLayer!: Konva.Layer;
+  private backgroundNode: Konva.Image | undefined;
   private tokenLayer!: Konva.Layer;
   private drawLayer!: Konva.Layer;
   private liveLayer!: Konva.Layer;
@@ -113,7 +123,8 @@ export class Board {
       this.tokenLayer = new Konva.Layer();
       this.drawLayer = new Konva.Layer({ listening: false });
       this.liveLayer = new Konva.Layer({ listening: false });
-      this.stage.add(this.tokenLayer, this.drawLayer, this.liveLayer);
+      this.backgroundLayer = new Konva.Layer({ listening: false });
+      this.stage.add(this.backgroundLayer, this.tokenLayer, this.drawLayer, this.liveLayer);
 
       this.setupZoom();
       this.setupPinchZoom();
@@ -139,26 +150,59 @@ export class Board {
       this.ready.set(true);
     });
 
-    // Grid (rebuilt when the GM changes the map size), always the bottom layer.
+    // Grid (rebuilt when map size, grid look or background presence change), above the picture.
     effect(() => {
+      const scene = this.connection().scene();
       const grid = this.connection().grid();
+      const style = gridStyleOf(scene);
+      const overPicture = scene.background !== undefined;
       if (!this.ready()) return;
-      this.gridLayer?.destroy();
-      this.gridLayer = createGridLayer(grid.cols, grid.rows);
-      this.stage.add(this.gridLayer);
-      this.gridLayer.moveToBottom();
+      untracked(() => {
+        this.gridLayer?.destroy();
+        this.gridLayer = createGridLayer(grid.cols, grid.rows, style, overPicture);
+        this.stage.add(this.gridLayer);
+        this.gridLayer.zIndex(1); // right above the background layer
+      });
     });
 
-    // Tool switch: who listens to the pointer.
+    // Background picture of the shown scene.
+    effect(() => {
+      const background = this.connection().scene().background;
+      if (this.ready()) untracked(() => this.renderBackground(background));
+    });
+
+    // Switching scenes: nothing selected, no half-finished gestures.
+    effect(() => {
+      this.connection().viewSceneId();
+      untracked(() => {
+        this.selectedTokenId.set(undefined);
+        if (this.ready()) this.endGesture();
+      });
+    });
+
+    // Map setup: the picture can be dragged; tokens and drawings stay put.
+    effect(() => {
+      const align = this.alignMode();
+      const tool = this.tool();
+      if (!this.ready()) return;
+      untracked(() => {
+        this.backgroundLayer.listening(align);
+        this.backgroundNode?.draggable(align);
+        this.tokenLayer.listening(!align && tool === 'move');
+        this.tokenNodes.forEach((node) => node.draggable(!align && tool === 'move'));
+        this.drawLayer.listening(!align && tool === 'erase');
+        this.stage.draggable(align || tool === 'move');
+      });
+    });
+
+    // Tool switch: finish gestures; leaving the move tool clears the selection.
     effect(() => {
       const tool = this.tool();
       if (!this.ready()) return;
-      this.endGesture();
-      this.stage.draggable(tool === 'move');
-      this.tokenLayer.listening(tool === 'move');
-      this.drawLayer.listening(tool === 'erase');
-      this.tokenNodes.forEach((node) => node.draggable(tool === 'move'));
-      if (tool !== 'move') this.selectedTokenId.set(undefined);
+      untracked(() => {
+        this.endGesture();
+        if (tool !== 'move') this.selectedTokenId.set(undefined);
+      });
     });
 
     // Persisted token state → Konva nodes (also re-render when selection or turn changes).
@@ -232,7 +276,7 @@ export class Board {
     const node = new Konva.Group({
       x: token.col * CELL,
       y: token.row * CELL,
-      draggable: this.tool() === 'move',
+      draggable: this.tool() === 'move' && !this.alignMode(),
     });
     const meId = () => this.connection().me.id;
 
@@ -277,6 +321,55 @@ export class Board {
       }
     });
     return node;
+  }
+
+  /* ---------- background ---------- */
+
+  private renderBackground(background: SceneBackground | undefined): void {
+    if (!background) {
+      this.backgroundNode?.destroy();
+      this.backgroundNode = undefined;
+      this.backgroundLayer.batchDraw();
+      return;
+    }
+    let node = this.backgroundNode;
+    if (!node) {
+      node = new Konva.Image({ image: undefined, draggable: this.alignMode() });
+      node.on('mouseenter', () => {
+        if (this.alignMode()) this.stage.container().style.cursor = 'move';
+      });
+      node.on('mouseleave', () => (this.stage.container().style.cursor = ''));
+      node.on('dragend', () => {
+        const n = this.backgroundNode;
+        if (!n) return;
+        const conn = this.connection();
+        const bg = conn.scene().background;
+        if (bg) conn.updateScene(conn.viewSceneId(), { background: { ...bg, x: n.x(), y: n.y() } });
+      });
+      this.backgroundNode = node;
+      this.backgroundLayer.add(node);
+    }
+    node.position({ x: background.x, y: background.y });
+    node.size({
+      width: background.width * background.scale,
+      height: background.height * background.scale,
+    });
+    const current = node.image() as HTMLImageElement | undefined;
+    if (!current || current.dataset['src'] !== background.url) {
+      const img = new Image();
+      img.dataset['src'] = background.url;
+      img.onload = () => {
+        if (
+          this.backgroundNode === node &&
+          img.dataset['src'] === this.connection().scene().background?.url
+        ) {
+          node.image(img);
+          this.backgroundLayer.batchDraw();
+        }
+      };
+      img.src = background.url;
+    }
+    this.backgroundLayer.batchDraw();
   }
 
   /* ---------- strokes ---------- */
