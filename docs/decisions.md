@@ -33,7 +33,7 @@ Angular (latest, standalone components + signals). Shared types between client a
 
 ## D6 – Hosting on Uberspace 7 (2026-11-30, partly verified)
 
-The account runs Uberspace 7; migrating to 8 only if needed. Uberspace offers selectable Node.js versions (18/20/22 listed in the manual), long-running services via supervisord, and web backends that proxy through nginx, optionally per domain. WebSocket apps (e.g. Node-RED, Uptime Kuma) run there per the Uberspace lab guides. Preferred: a dedicated subdomain (root path, no prefix handling) — not yet confirmed. Still to check on the account: Node version, WebSocket idle timeouts on the proxy, storage quota.
+The account runs Uberspace 7; migrating to 8 only if needed. Uberspace offers selectable Node.js versions (18/20/22 listed in the manual), long-running services via supervisord, and web backends that proxy through nginx, optionally per domain. WebSocket apps (e.g. Node-RED, Uptime Kuma) run there per the Uberspace lab guides. Decided: dedicated subdomain `battlemap.noinfo.de` (root path, no prefix handling). One supervisord service on port 3800; data in `~/battlemap-data`; build on the host via `scripts/deploy-uberspace.sh`. Still to check on the account: Node version, WebSocket idle timeouts on the proxy, storage quota.
 
 ## D7 – Own sync server on y-protocols, stable Yjs 13 (2026-11-30)
 
