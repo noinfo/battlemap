@@ -1,8 +1,10 @@
 .room {
   position: fixed;
   inset: 0;
-  display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  /* Column layout: toolbars and hint bar take their natural height, the map gets the rest
+     (works whether or not the drawing options bar is shown). */
+  display: flex;
+  flex-direction: column;
 }
 
 .toolbar {
@@ -76,6 +78,7 @@
 
 .stage-area {
   position: relative;
+  flex: 1;
   min-height: 0;
 }
 
@@ -124,11 +127,60 @@
   }
 }
 
-.width-dot {
+.options {
+  gap: 0.6rem;
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+  background: #f8f6f1;
+  border-top: 1px solid #ece8e0;
+  box-shadow: none;
+
+  .swatch.light {
+    border-color: #bbb;
+  }
+
+  .swatch.light.selected {
+    border-color: var(--text);
+  }
+}
+
+.width-bar {
   display: inline-block;
-  border-radius: 50%;
+  width: 1.6rem;
+  border-radius: 999px;
+  background: currentColor;
   vertical-align: middle;
-  margin-right: 0.15rem;
+}
+
+.fill-sample {
+  display: inline-block;
+  width: 1rem;
+  height: 0.8rem;
+  border: 2px solid currentColor;
+  border-radius: 2px;
+  vertical-align: -0.1em;
+
+  &.ellipse {
+    width: 0.95rem;
+    height: 0.95rem;
+    border-radius: 50%;
+  }
+
+  &.filled {
+    background: color-mix(in srgb, var(--fill-color, currentColor) 45%, transparent);
+  }
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+
+  input {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
 }
 
 .gm-badge {

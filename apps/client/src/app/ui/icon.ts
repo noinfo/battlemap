@@ -12,6 +12,11 @@ const PATHS = {
   leave: 'M15 18l-6-6 6-6',
   crown: 'M3 8l4 4 5-7 5 7 4-4-2 11H5L3 8z',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  free: 'M3 17c3-6 5-9 7-6s2 6 5 3 3-8 6-8',
+  line: 'M5 19L19 5',
+  rect: 'M4 6h16v12H4z',
+  ellipse: 'M12 3a9 9 0 1 0 0.01 0z',
+  grid: 'M4 4h16v16H4zM4 12h16M12 4v16',
 } as const;
 
 export type IconName = keyof typeof PATHS;

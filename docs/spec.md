@@ -46,7 +46,12 @@ Some players aren't very technical and have no time to learn a new tool. Every f
    - Optional **name plate** on any token (toggle per token).
    - **Ownership outline** (only while a token is picked up / being dragged, as a subtle hint): green = your token, red dashed = someone else's. At rest all tokens have a plain white outline. Explained in the hint bar.
 5. **Fog of war**: a solid-colour overlay. The GM sees it translucent and players see it opaque. The GM uses brush/eraser and rectangle tools for manual reveal and re-hide. There is no line-of-sight logic. **Tokens (and their name plates) under the fog are hidden from players.**
-6. **Drawing (above fog)**: everyone draws here (freehand pen, 6 colours, 3 widths; the eraser removes whole lines; undo/redo for your own changes; see D11). The GM chooses per stroke/tool whether to draw under or above the fog; players always draw above. There is a "clear drawings" action for the GM.
+6. **Drawing (above fog)**: everyone draws here (see D11):
+   - Shapes: freehand, straight line, rectangle, circle (dragged from the centre). Rectangles and circles can be outline only or filled (see-through, so tokens and the grid stay visible).
+   - 8 colours (incl. white for dark maps), 3 line widths.
+   - "Snap to grid" (on by default) snaps corners, ends and centres to grid intersections.
+   - While drawing a shape, its size is shown in squares (line length, rectangle size, circle radius).
+   - The eraser removes whole drawings it touches (outline shapes only on their line, filled shapes anywhere inside). Undo/redo for your own changes. The GM chooses per stroke/tool whether to draw under or above the fog; players always draw above. There is a "clear drawings" action for the GM.
 7. **Movement paths**: visible to all.
 8. **Pointer/ping**: temporary marks that fade out and are visible to all, with the player's name/colour.
 

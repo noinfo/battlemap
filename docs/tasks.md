@@ -35,6 +35,7 @@ See `docs/decisions.md` for the decisions behind the stack.
 ## Phase 2 – Table tools
 
 - [x] T2.1 Freehand drawing for all: 6 colours, 3 widths, stroke eraser, live preview while drawing, GM "Clear drawings" (undoable)
+- [x] T2.1b Shapes: line, rectangle, circle (outline/filled), snap to grid, live measurement in squares, 8 colours
 - [ ] T2.2 GM drawing layer choice (under / above fog)
 - [ ] T2.3 Initiative tracker: list, reorder, current turn, next; editable by everyone
 - [ ] T2.4 Movement paths: capture squares while dragging, render for all, clear on next turn (fallback: next move / manual)

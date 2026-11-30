@@ -48,17 +48,38 @@ export interface Token {
   showNamePlate?: boolean;
 }
 
-/** A freehand line, like a wet-erase marker. Points are board pixels: [x0, y0, x1, y1, …]. */
+export type StrokeShape = 'free' | 'line' | 'rect' | 'ellipse';
+
+/**
+ * Something drawn on the map, like with a wet-erase marker. Points are board pixels:
+ * - free:    the path [x0, y0, x1, y1, …]
+ * - line:    start and end [x1, y1, x2, y2]
+ * - rect:    two opposite corners [x1, y1, x2, y2]
+ * - ellipse: centre and a point on the edge [cx, cy, ex, ey] (a circle)
+ */
 export interface Stroke {
   id: string;
+  /** Missing in strokes from older versions = 'free'. */
+  shape?: StrokeShape;
   points: number[];
   color: string;
   width: number;
+  /** rect/ellipse: filled (translucent) instead of outline only. */
+  fill?: boolean;
   authorId: string;
   createdAt: number;
 }
 
-export const PEN_COLORS = ['#222222', '#d32f2f', '#1e63c4', '#1f9d3a', '#e08a00', '#7b3fb0'];
+export const PEN_COLORS = [
+  '#222222',
+  '#ffffff',
+  '#d32f2f',
+  '#e08a00',
+  '#1f9d3a',
+  '#1e63c4',
+  '#7b3fb0',
+  '#795548',
+];
 export const PEN_WIDTHS = { thin: 3, medium: 6, thick: 14 } as const;
 
 export interface PresenceState {
@@ -67,7 +88,7 @@ export interface PresenceState {
   /** Token currently being dragged by this user, with its live pixel position on the board. */
   drag?: { tokenId: string; x: number; y: number } | null;
   /** Line currently being drawn (not yet committed to the document). */
-  drawing?: { color: string; width: number; points: number[] } | null;
+  drawing?: Pick<Stroke, 'shape' | 'points' | 'color' | 'width' | 'fill'> | null;
 }
 
 /** Room ids are used in URLs and file names: keep them simple. */

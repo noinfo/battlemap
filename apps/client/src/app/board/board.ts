@@ -12,10 +12,11 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import type { Stroke, Token } from '@battlemap/shared';
+import type { Stroke, StrokeShape, Token } from '@battlemap/shared';
 import Konva from 'konva';
 import { GRID, type RoomConnection } from '../core/room-connection';
 import { CELL, createGridLayer, LABEL_MARGIN } from './grid-layer';
+import { createDrawingNode, hasSize, measure, snapToGrid, type DrawingLike } from './shapes';
 import { renderTokenContent, setTokenActive } from './token-render';
 
 export type Tool = 'move' | 'draw' | 'erase';
@@ -24,8 +25,6 @@ const MIN_SCALE = 0.3;
 const MAX_SCALE = 3;
 const DRAG_BROADCAST_MS = 50;
 const DRAW_BROADCAST_MS = 60;
-/** Generous hit area so the eraser doesn't need pixel precision. */
-const ERASER_HIT_WIDTH = 22;
 
 @Component({
   selector: 'app-board',
@@ -60,6 +59,11 @@ export class Board {
   readonly tool = input<Tool>('move');
   readonly penColor = input('#222222');
   readonly penWidth = input(6);
+  readonly drawShape = input<StrokeShape>('free');
+  /** rect/ellipse: translucent fill instead of outline only. */
+  readonly drawFill = input(false);
+  /** Shapes snap to grid intersections (freehand never snaps). */
+  readonly snap = input(true);
   /** Token shown in the token panel. Tap a token to select it, tap empty space to deselect. */
   readonly selectedTokenId = model<string | undefined>(undefined);
   /** Emitted after moving a token that belongs to someone else (advisory ownership). */
@@ -74,15 +78,21 @@ export class Board {
   private liveLayer!: Konva.Layer;
 
   private readonly tokenNodes = new Map<string, Konva.Group>();
-  private readonly strokeNodes = new Map<string, Konva.Line>();
-  private readonly remoteLines = new Map<number, Konva.Line>();
+  private readonly strokeNodes = new Map<string, Konva.Shape>();
+  private readonly remoteLines = new Map<number, Konva.Shape>();
   private localDragId: string | undefined;
   private remoteDragIds = new Set<string>();
   private lastDragBroadcast = 0;
 
   /** Pointer gesture in progress (draw or erase). */
   private gesture:
-    | { kind: 'draw'; line: Konva.Line; points: number[]; lastBroadcast: number }
+    | {
+        kind: 'draw';
+        drawing: DrawingLike;
+        node: Konva.Shape;
+        label: Konva.Label;
+        lastBroadcast: number;
+      }
     | { kind: 'erase'; last: Konva.Vector2d }
     | undefined;
 
@@ -266,15 +276,15 @@ export class Board {
     for (const stroke of strokes) {
       seen.add(stroke.id);
       if (!this.strokeNodes.has(stroke.id)) {
-        const line = createLine(stroke.points, stroke.color, stroke.width);
-        line.setAttr('strokeId', stroke.id);
-        this.strokeNodes.set(stroke.id, line);
-        this.drawLayer.add(line);
+        const node = createDrawingNode(stroke);
+        node.setAttr('strokeId', stroke.id);
+        this.strokeNodes.set(stroke.id, node);
+        this.drawLayer.add(node);
       }
     }
-    for (const [id, line] of this.strokeNodes) {
+    for (const [id, node] of this.strokeNodes) {
       if (!seen.has(id)) {
-        line.destroy();
+        node.destroy();
         this.strokeNodes.delete(id);
       }
     }
@@ -297,16 +307,13 @@ export class Board {
           node.moveToTop();
         }
       }
-      if (peer.drawing && peer.drawing.points.length >= 2) {
+      if (peer.drawing && peer.drawing.points.length >= 4) {
         drawingClients.add(peer.clientId);
-        let line = this.remoteLines.get(peer.clientId);
-        if (!line) {
-          line = createLine(peer.drawing.points, peer.drawing.color, peer.drawing.width);
-          this.remoteLines.set(peer.clientId, line);
-          this.liveLayer.add(line);
-        } else {
-          line.points(peer.drawing.points);
-        }
+        // Shapes change form while drawn: simply recreate the preview each update.
+        this.remoteLines.get(peer.clientId)?.destroy();
+        const preview = createDrawingNode(peer.drawing);
+        this.remoteLines.set(peer.clientId, preview);
+        this.liveLayer.add(preview);
       }
     }
     // A remote drag ended (or its player disconnected): settle on the stored position.
@@ -326,17 +333,32 @@ export class Board {
 
   /* ---------- draw & erase ---------- */
 
+  /** Board position of the pointer; shapes snap to the grid when enabled. */
+  private boardPointer(shape: StrokeShape): Konva.Vector2d | undefined {
+    const pos = this.stage.getRelativePointerPosition();
+    if (!pos) return undefined;
+    return shape !== 'free' && this.snap() ? snapToGrid(pos) : pos;
+  }
+
   private setupPointerTools(): void {
     this.stage.on('pointerdown', (e) => {
       if (!e.evt.isPrimary) return;
       const tool = this.tool();
       if (tool === 'draw') {
-        const pos = this.stage.getRelativePointerPosition();
+        const shape = this.drawShape();
+        const pos = this.boardPointer(shape);
         if (!pos) return;
-        const points = [pos.x, pos.y, pos.x, pos.y];
-        const line = createLine(points, this.penColor(), this.penWidth());
-        this.liveLayer.add(line);
-        this.gesture = { kind: 'draw', line, points, lastBroadcast: 0 };
+        const drawing: DrawingLike = {
+          shape,
+          points: [pos.x, pos.y, pos.x, pos.y],
+          color: this.penColor(),
+          width: this.penWidth(),
+          fill: (shape === 'rect' || shape === 'ellipse') && this.drawFill(),
+        };
+        const node = createDrawingNode(drawing);
+        const label = createMeasureLabel();
+        this.liveLayer.add(node, label);
+        this.gesture = { kind: 'draw', drawing, node, label, lastBroadcast: 0 };
       } else if (tool === 'erase') {
         const pos = this.stage.getPointerPosition();
         if (!pos) return;
@@ -348,28 +370,7 @@ export class Board {
     this.stage.on('pointermove', (e) => {
       if (!e.evt.isPrimary || !this.gesture) return;
       if (this.gesture.kind === 'draw') {
-        const pos = this.stage.getRelativePointerPosition();
-        if (!pos) return;
-        const { points, line } = this.gesture;
-        const lastX = points[points.length - 2]!;
-        const lastY = points[points.length - 1]!;
-        // Skip tiny movements (keeps strokes small); threshold in screen pixels.
-        if (Math.hypot(pos.x - lastX, pos.y - lastY) * this.stage.scaleX() < 2) return;
-        if (points.length === 4 && points[0] === points[2] && points[1] === points[3]) {
-          points.length = 2; // replace the initial dot
-        }
-        points.push(pos.x, pos.y);
-        line.points(points);
-        this.liveLayer.batchDraw();
-        const now = performance.now();
-        if (now - this.gesture.lastBroadcast >= DRAW_BROADCAST_MS) {
-          this.gesture.lastBroadcast = now;
-          this.connection().setDrawing({
-            color: this.penColor(),
-            width: this.penWidth(),
-            points: [...points],
-          });
-        }
+        this.continueDrawing(this.gesture);
       } else {
         const pos = this.stage.getPointerPosition();
         if (!pos) return;
@@ -387,6 +388,42 @@ export class Board {
     });
   }
 
+  private continueDrawing(gesture: Extract<NonNullable<Board['gesture']>, { kind: 'draw' }>): void {
+    const { drawing } = gesture;
+    const shape = drawing.shape ?? 'free';
+    const pos = this.boardPointer(shape);
+    if (!pos) return;
+    const points = drawing.points;
+
+    if (shape === 'free') {
+      const lastX = points[points.length - 2]!;
+      const lastY = points[points.length - 1]!;
+      // Skip tiny movements (keeps strokes small); threshold in screen pixels.
+      if (Math.hypot(pos.x - lastX, pos.y - lastY) * this.stage.scaleX() < 2) return;
+      if (points.length === 4 && points[0] === points[2] && points[1] === points[3]) {
+        points.length = 2; // replace the initial dot
+      }
+      points.push(pos.x, pos.y);
+      (gesture.node as Konva.Line).points(points);
+    } else {
+      if (points[2] === pos.x && points[3] === pos.y) return;
+      points[2] = pos.x;
+      points[3] = pos.y;
+      gesture.node.destroy();
+      gesture.node = createDrawingNode(drawing);
+      this.liveLayer.add(gesture.node);
+      gesture.label.moveToTop();
+      updateMeasureLabel(gesture.label, drawing, pos, this.stage.scaleX());
+    }
+    this.liveLayer.batchDraw();
+
+    const now = performance.now();
+    if (now - gesture.lastBroadcast >= DRAW_BROADCAST_MS) {
+      gesture.lastBroadcast = now;
+      this.connection().setDrawing({ ...drawing, points: [...points] });
+    }
+  }
+
   private eraseAt(pos: Konva.Vector2d): void {
     const shape = this.drawLayer.getIntersection(pos);
     const id = shape?.getAttr('strokeId') as string | undefined;
@@ -401,14 +438,14 @@ export class Board {
     const gesture = this.gesture;
     this.gesture = undefined;
     if (gesture?.kind !== 'draw') return;
-    this.connection().addStroke({
-      points: gesture.points,
-      color: this.penColor(),
-      width: this.penWidth(),
-    });
+    gesture.label.destroy();
+    if (hasSize(gesture.drawing)) {
+      const { shape, points, color, width, fill } = gesture.drawing;
+      this.connection().addStroke({ shape, points, color, width, ...(fill ? { fill } : {}) });
+    }
     this.connection().setDrawing(null);
-    // The committed stroke is drawn from the document; drop the preview after it appeared.
-    requestAnimationFrame(() => gesture.line.destroy());
+    // The committed drawing comes from the document; drop the preview after it appeared.
+    requestAnimationFrame(() => gesture.node.destroy());
   }
 
   /* ---------- zoom ---------- */
@@ -451,7 +488,8 @@ export class Board {
       if (this.stage.isDragging()) this.stage.stopDrag();
       // A second finger cancels drawing/erasing.
       if (this.gesture?.kind === 'draw') {
-        this.gesture.line.destroy();
+        this.gesture.node.destroy();
+        this.gesture.label.destroy();
         this.connection().setDrawing(null);
       }
       this.gesture = undefined;
@@ -462,16 +500,29 @@ export class Board {
   }
 }
 
-function createLine(points: number[], color: string, width: number): Konva.Line {
-  return new Konva.Line({
-    points,
-    stroke: color,
-    strokeWidth: width,
-    lineCap: 'round',
-    lineJoin: 'round',
-    tension: 0.4,
-    hitStrokeWidth: Math.max(width, ERASER_HIT_WIDTH),
-  });
+/** Small label next to the pointer showing the size of the shape being drawn. */
+function createMeasureLabel(): Konva.Label {
+  const label = new Konva.Label({ visible: false, listening: false });
+  label.add(
+    new Konva.Tag({ fill: 'rgba(20, 20, 20, 0.8)', cornerRadius: 4 }),
+    new Konva.Text({ fontSize: 13, padding: 4, fill: '#ffffff' }),
+  );
+  return label;
+}
+
+function updateMeasureLabel(
+  label: Konva.Label,
+  drawing: DrawingLike,
+  pos: Konva.Vector2d,
+  scale: number,
+): void {
+  const text = measure(drawing);
+  label.visible(text !== undefined);
+  if (!text) return;
+  label.getText().text(text);
+  // Keep the label the same size on screen regardless of zoom.
+  label.scale({ x: 1 / scale, y: 1 / scale });
+  label.position({ x: pos.x + 14 / scale, y: pos.y + 14 / scale });
 }
 
 function clamp(value: number, min: number, max: number): number {

@@ -79,42 +79,6 @@
         }
       </div>
 
-      @if (tool() === 'draw') {
-        <div class="pen-colors" role="group" aria-label="Pen colour">
-          @for (c of penColors; track c) {
-            <button
-              type="button"
-              class="swatch"
-              [style.background]="c"
-              [class.selected]="c === penColor()"
-              [attr.aria-pressed]="c === penColor()"
-              [attr.aria-label]="'Pen colour ' + c"
-              [title]="'Pen colour'"
-              (click)="penColor.set(c)"
-            ></button>
-          }
-        </div>
-        <div class="segmented" role="group" aria-label="Line width">
-          @for (w of penWidths; track w.value) {
-            <button
-              type="button"
-              [class.selected]="penWidth() === w.value"
-              [attr.aria-pressed]="penWidth() === w.value"
-              [title]="w.label + ' line'"
-              (click)="penWidth.set(w.value)"
-            >
-              <span
-                class="width-dot"
-                [style.width.px]="w.value + 2"
-                [style.height.px]="w.value + 2"
-                [style.background]="penColor()"
-              ></span>
-              {{ w.label }}
-            </button>
-          }
-        </div>
-      }
-
       <div class="group" role="group" aria-label="Undo">
         <button
           type="button"
@@ -156,6 +120,95 @@
       }
     </nav>
 
+    @if (tool() === 'draw') {
+      <div class="toolbar options" role="toolbar" aria-label="Drawing options">
+        <div class="segmented" role="group" aria-label="Shape">
+          @for (sh of shapes; track sh.id) {
+            <button
+              type="button"
+              [class.selected]="drawShape() === sh.id"
+              [attr.aria-pressed]="drawShape() === sh.id"
+              [attr.aria-label]="sh.label"
+              [title]="sh.title"
+              (click)="drawShape.set(sh.id)"
+            >
+              <app-icon [name]="sh.id" /><span class="btn-label"> {{ sh.label }}</span>
+            </button>
+          }
+        </div>
+
+        <div class="pen-colors" role="group" aria-label="Colour">
+          @for (c of penColors; track c) {
+            <button
+              type="button"
+              class="swatch"
+              [class.light]="c === '#ffffff'"
+              [style.background]="c"
+              [class.selected]="c === penColor()"
+              [attr.aria-pressed]="c === penColor()"
+              [attr.aria-label]="'Colour ' + c"
+              title="Colour"
+              (click)="penColor.set(c)"
+            ></button>
+          }
+        </div>
+
+        <div class="segmented" role="group" aria-label="Line width">
+          @for (w of penWidths; track w.value) {
+            <button
+              type="button"
+              [class.selected]="penWidth() === w.value"
+              [attr.aria-pressed]="penWidth() === w.value"
+              [attr.aria-label]="w.label + ' line'"
+              [title]="w.label + ' line'"
+              (click)="penWidth.set(w.value)"
+            >
+              <span class="width-bar" [style.height.px]="w.value"></span>
+            </button>
+          }
+        </div>
+
+        @if (isAreaShape()) {
+          <div class="segmented" role="group" aria-label="Fill">
+            <button
+              type="button"
+              [class.selected]="!drawFill()"
+              [attr.aria-pressed]="!drawFill()"
+              title="Only the outline"
+              (click)="drawFill.set(false)"
+            >
+              <span class="fill-sample" [class.ellipse]="drawShape() === 'ellipse'"></span> Outline
+            </button>
+            <button
+              type="button"
+              [class.selected]="drawFill()"
+              [attr.aria-pressed]="drawFill()"
+              title="Filled (see-through, so tokens and the grid stay visible)"
+              (click)="drawFill.set(true)"
+            >
+              <span
+                class="fill-sample filled"
+                [class.ellipse]="drawShape() === 'ellipse'"
+                [style.--fill-color]="penColor()"
+              ></span>
+              Filled
+            </button>
+          </div>
+        }
+
+        @if (drawShape() !== 'free') {
+          <label class="toggle" title="Corners, ends and centres snap to the grid lines">
+            <input
+              type="checkbox"
+              [checked]="snap()"
+              (change)="snap.set($any($event.target).checked)"
+            />
+            Snap to grid
+          </label>
+        }
+      </div>
+    }
+
     <div class="stage-area">
       <app-board
         class="board"
@@ -163,6 +216,9 @@
         [tool]="tool()"
         [penColor]="penColor()"
         [penWidth]="penWidth()"
+        [drawShape]="drawShape()"
+        [drawFill]="drawFill()"
+        [snap]="snap()"
         [selectedTokenId]="selectedTokenId()"
         (selectedTokenIdChange)="onTokenSelected($event)"
         (movedOthersToken)="movedOthersToken($event.ownerName)"
@@ -179,7 +235,7 @@
     </div>
 
     <p class="hint-bar">
-      {{ toolHints[tool()] }}
+      {{ hint() }}
       @if (tool() === 'move') {
         <span class="wide-only"
           >· while you hold a token, its outline shows <span class="legend mine">yours</span> or

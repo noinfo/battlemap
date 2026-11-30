@@ -15,6 +15,7 @@ import {
   PEN_COLORS,
   PEN_WIDTHS,
   type PlayerIdentity,
+  type StrokeShape,
   type Token,
 } from '@battlemap/shared';
 import { Board, type Tool } from '../board/board';
@@ -30,10 +31,16 @@ interface Toast {
   action?: { label: string; run: () => void };
 }
 
-const TOOL_HINTS: Record<Tool, string> = {
+const TOOL_HINTS: Record<Exclude<Tool, 'draw'>, string> = {
   move: 'Drag a token to move it, tap it to edit · drag empty space to pan · scroll or pinch to zoom',
-  draw: 'Draw on the map – everyone sees it right away · Undo removes your last line',
-  erase: 'Swipe over a line to erase it · Undo brings it back',
+  erase: 'Swipe over a drawing to erase it · Undo brings it back',
+};
+
+const SHAPE_HINTS: Record<StrokeShape, string> = {
+  free: 'Draw freely – everyone sees it right away',
+  line: 'Drag to draw a straight line – its length is shown in squares',
+  rect: 'Drag from one corner to the opposite corner',
+  ellipse: 'Drag from the centre outwards – the radius is shown in squares',
 };
 
 @Component({
@@ -62,7 +69,17 @@ export class RoomPage implements OnDestroy {
     { id: 'draw', label: 'Draw', title: 'Draw on the map like with a marker' },
     { id: 'erase', label: 'Erase', title: 'Erase lines by swiping over them' },
   ];
-  readonly toolHints = TOOL_HINTS;
+  readonly shapes: { id: StrokeShape; label: string; title: string }[] = [
+    { id: 'free', label: 'Freehand', title: 'Draw freely like with a marker' },
+    { id: 'line', label: 'Line', title: 'Straight line, e.g. a wall' },
+    { id: 'rect', label: 'Rectangle', title: 'Rectangle, e.g. a room or a table' },
+    { id: 'ellipse', label: 'Circle', title: 'Circle from the centre, e.g. a spell area' },
+  ];
+  readonly hint = computed(() => {
+    const tool = this.tool();
+    if (tool !== 'draw') return TOOL_HINTS[tool];
+    return `${SHAPE_HINTS[this.drawShape()]} · Undo removes your last drawing`;
+  });
 
   readonly validRoom = computed(() => isValidRoomId(this.roomId()));
   readonly connection = signal<RoomConnection | undefined>(undefined);
@@ -72,6 +89,12 @@ export class RoomPage implements OnDestroy {
   readonly tool = signal<Tool>('move');
   readonly penColor = signal(PEN_COLORS[0]!);
   readonly penWidth = signal<number>(PEN_WIDTHS.medium);
+  readonly drawShape = signal<StrokeShape>('free');
+  readonly drawFill = signal(false);
+  readonly snap = signal(true);
+  readonly isAreaShape = computed(
+    () => this.drawShape() === 'rect' || this.drawShape() === 'ellipse',
+  );
 
   readonly selectedTokenId = signal<string | undefined>(undefined);
   readonly addingToken = signal(false);
