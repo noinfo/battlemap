@@ -465,6 +465,8 @@ export class Board {
     node.setAttr('strokeId', stroke.id);
     node.setAttr('stroke-data', stroke);
     if (node instanceof Konva.Text) {
+      // New or re-created texts must be movable right away while the Text tool is selected.
+      node.draggable(this.isTextMode());
       node.on('dragend', () =>
         this.connection().updateStroke(stroke.id, { points: [node.x(), node.y()] }),
       );
@@ -478,11 +480,32 @@ export class Board {
 
   /* ---------- text ---------- */
 
+  private isTextMode(): boolean {
+    return this.tool() === 'draw' && this.drawShape() === 'text' && !this.alignMode();
+  }
+
+  /**
+   * A press on the map while a text is open only finishes that text; the tap that follows
+   * must not also start a new one. Set by that press, consumed by its tap.
+   */
+  private swallowNextTap = false;
+  private swallowUntil = 0;
+  /** When the last touch "tap" was handled (its following "click" is skipped). */
+  private lastTextTap = 0;
+
   private setupTextTool(): void {
     // Text tool: tap empty space to write, tap a text to change it (drag = move, see above).
     this.stage.on('click tap', (e) => {
       if (this.tool() !== 'draw' || this.drawShape() !== 'text' || this.alignMode()) return;
+      // Touch: one tap arrives as "tap" and then "click" – handle the "tap", skip its "click".
+      const now = performance.now();
+      if (e.type === 'tap') this.lastTextTap = now;
+      else if (now - this.lastTextTap < 700) return;
       if (this.textEdit) return; // the blur of the open editor finishes it first
+      if (this.swallowNextTap) {
+        this.swallowNextTap = false;
+        if (performance.now() < this.swallowUntil) return; // this tap just closed a text
+      }
       const target = e.target;
       const id = target instanceof Konva.Text ? (target.getAttr('strokeId') as string) : undefined;
       const stroke = id
@@ -629,6 +652,14 @@ export class Board {
 
   private setupPointerTools(): void {
     this.stage.on('pointerdown', (e) => {
+      if (this.textEdit) {
+        // First press elsewhere finishes the open text – explicitly, because iPad Safari doesn't
+        // blur a text field when you tap the map. The tap that follows is ignored.
+        this.swallowNextTap = true;
+        this.swallowUntil = performance.now() + 1500;
+        this.commitText();
+        return;
+      }
       if (!e.evt.isPrimary) return;
       const tool = this.tool();
       if (tool === 'draw') {
