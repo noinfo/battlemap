@@ -1,10 +1,13 @@
 # Battlemap – Decisions Log
 
 ## D1 – Fog of war hides tokens on the client only (2026-11-29)
+
 All clients receive the full scene state; the player view simply doesn't render tokens/name plates under the fog. Someone poking in dev tools could see them — acceptable for a group of friends. No server-side filtering.
 
 ## D2 – Real-time sync: Yjs + y-websocket (2026-11-29)
+
 Robustness and fault tolerance matter more than avoiding a new library.
+
 - CRDT merges concurrent edits without conflicts.
 - Clients auto-reconnect and resync after connection drops; offline edits merge in on reconnect.
 - `Y.UndoManager` gives per-user undo (supports the "forgiving UI" principle).
@@ -12,17 +15,32 @@ Robustness and fault tolerance matter more than avoiding a new library.
 - Awareness protocol for ephemeral things: who's online, live pings/pointers, in-progress drags/paths.
 
 ## D3 – Simple rejoin (2026-11-29)
+
 A dropped connection must never cost a player their identity or tokens.
+
 - Player identity (id, name, colour) stored in the browser (localStorage) per room; reopening the room link rejoins automatically as the same player.
 - Token ownership references the player id, not the connection.
 - Visible but unobtrusive connection status ("Reconnecting…") — no modal dialogs.
 - GM status remembered on the device after the GM password has been entered once (until logout).
 
 ## D4 – Rendering: Konva (2026-11-29)
+
 Built for interactive 2D shapes: dragging, snapping, hit detection, layers. Map layers are mapped to Konva layers. PixiJS not needed for board sizes this small.
 
 ## D5 – Frontend Angular, backend Node.js + TypeScript (2026-11-29)
+
 Angular (latest, standalone components + signals). Shared types between client and server in a monorepo.
 
 ## D6 – Hosting on Uberspace 7 (2026-11-30, partly verified)
+
 The account runs Uberspace 7; migrating to 8 only if needed. Uberspace offers selectable Node.js versions (18/20/22 listed in the manual), long-running services via supervisord, and web backends that proxy through nginx, optionally per domain. WebSocket apps (e.g. Node-RED, Uptime Kuma) run there per the Uberspace lab guides. Preferred: a dedicated subdomain (root path, no prefix handling) — not yet confirmed. Still to check on the account: Node version, WebSocket idle timeouts on the proxy, storage quota.
+
+## D7 – Own sync server on y-protocols, stable Yjs 13 (2026-11-30)
+
+The official `@y/websocket-server` currently depends on Yjs 14 pre-releases, while the `y-websocket` client uses stable Yjs 13. Mixing them is risky, so the server implements the y-websocket wire protocol itself (`apps/server/src/room.ts`, ~200 lines) on `yjs@13` + `y-protocols`, the same versions as the client.
+
+- Rooms are loaded from disk on first join and kept in memory for 60 s after the last player leaves, so quick reconnects don't reload.
+- Persistence: one file per room (`data/rooms/<room>.ydoc`, full Yjs state), written debounced (1 s, at most every 5 s), atomically (temp file + rename), and flushed on shutdown (SIGTERM/SIGINT).
+- WebSocket ping every 25 s detects dead connections and keeps idle ones alive behind the Uberspace proxy.
+- The same Node process serves the built Angular app (SPA fallback) and `/healthz`.
+- Room ids are restricted to `[a-z0-9-]{3,64}` (used in URLs and file names).

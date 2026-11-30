@@ -3,12 +3,14 @@
 Read `docs/spec.md`, `docs/tasks.md` and `docs/decisions.md` before starting work. Keep them up to date when features or decisions change, and tick off tasks in `docs/tasks.md` as they are done.
 
 ## Product principles
+
 - **Self-explanatory UI.** Some users are not technical. Every tool needs a clear icon plus a tooltip or label, with contextual hints and sensible defaults. GM-only options stay hidden from players.
 - **Forgiving.** Prefer undo and non-blocking warnings over errors or permission walls. Players are friends, so permissions are advisory.
 - **Robust connection.** Reconnects and rejoins must be seamless (see D2/D3 in `docs/decisions.md`).
 - **Phone view matters.** Some players control their tokens only from a smartphone.
 
 ## Tech conventions
+
 - TypeScript in strict mode everywhere; types shared between client and server live in a shared package.
 - Angular: latest version, standalone components, signals, new control flow syntax. No NgModules.
 - Board rendering with Konva; one Konva layer per board layer from the spec.

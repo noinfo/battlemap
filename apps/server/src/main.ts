@@ -1,0 +1,70 @@
+import http from 'node:http';
+import { WebSocketServer, type WebSocket } from 'ws';
+import { isValidRoomId, YJS_PATH } from '@battlemap/shared';
+import { config } from './config.js';
+import { DocStore } from './doc-store.js';
+import { RoomRegistry } from './rooms.js';
+import { createStaticHandler } from './static-files.js';
+
+const store = new DocStore(config.dataDir);
+const rooms = new RoomRegistry(store, config);
+const serveStatic = createStaticHandler(config.clientDir);
+
+const server = http.createServer((req, res) => {
+  if (req.url === '/healthz') {
+    res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+    return;
+  }
+  serveStatic(req, res);
+});
+
+const wss = new WebSocketServer({ noServer: true });
+const alive = new WeakMap<WebSocket, boolean>();
+
+server.on('upgrade', (req, socket, head) => {
+  const { pathname } = new URL(req.url ?? '/', 'http://localhost');
+  const prefix = `${YJS_PATH}/`;
+  const roomId = pathname.startsWith(prefix) ? pathname.slice(prefix.length) : '';
+  if (!isValidRoomId(roomId)) {
+    socket.write('HTTP/1.1 400 Bad Request\r\n\r\n');
+    socket.destroy();
+    return;
+  }
+  wss.handleUpgrade(req, socket, head, (conn) => {
+    alive.set(conn, true);
+    conn.on('pong', () => alive.set(conn, true));
+    rooms.get(roomId).addConnection(conn);
+  });
+});
+
+// Heartbeat: detects dead connections and keeps idle ones open behind proxies.
+const heartbeat = setInterval(() => {
+  for (const conn of wss.clients) {
+    if (!alive.get(conn)) {
+      conn.terminate();
+      continue;
+    }
+    alive.set(conn, false);
+    conn.ping();
+  }
+}, config.pingIntervalMs);
+
+server.listen(config.port, config.host, () => {
+  console.log(`Battlemap server listening on http://${config.host}:${config.port}`);
+  console.log(`  data:   ${config.dataDir}`);
+  console.log(`  client: ${config.clientDir}`);
+});
+
+let shuttingDown = false;
+async function shutdown(signal: string): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal} received, saving rooms…`);
+  clearInterval(heartbeat);
+  server.close();
+  for (const conn of wss.clients) conn.close(1012, 'Server restarting');
+  await rooms.flushAll();
+  process.exit(0);
+}
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));
