@@ -1,0 +1,76 @@
+# Battlemap – Product Spec (v0.3)
+
+## Vision
+A digital version of the in-person battle mat: an empty square grid, wet-erase markers, and square tokens. It is a shared, real-time whiteboard for a friendly online group that meets via BigBlueButton (BBB). It has hardly any rules logic, and most dice are still rolled physically.
+
+## Guiding principle: self-explanatory
+Some players aren't very technical and have no time to learn a new tool. Every feature must be usable without explanation:
+- Few, clearly labelled tools; icons always paired with tooltips (and labels where space allows).
+- Contextual hints ("Drag your token to move it", "Tap squares to plan a path").
+- Sensible defaults; advanced options (grid alignment, fog tools) only visible to the GM.
+- Forgiving: undo where possible, non-blocking warnings instead of errors or permission walls.
+- Big touch targets on the phone view.
+
+## Context & constraints
+- Group plays cooperatively and the players are friends, so permissions are lax.
+- Audio/video stays in BBB. The app only handles the shared table.
+- Hosting: the owner's Uberspace.de account (Node.js + WebSockets).
+- Devices: the GM and most players are on computers. Two players share an iPad that runs BBB. They watch the GM's screen share and control their tokens from their **smartphones**, because switching apps on the iPad cuts off BBB audio and video.
+
+## Roles
+- **GM**: identified by a separate **GM password**. Can do everything, including managing maps/scenes, uploading backgrounds, aligning the grid, editing the fog, adding enemies, and managing handouts.
+- **Player**: joins by link with a name and owns one or more tokens (character, familiar, summons…).
+- Ownership is advisory only. Moving someone else's token is allowed but shows an unobtrusive warning, so players can stand in for someone who is away.
+
+## Maps / scenes
+- A room holds **multiple maps (scenes)**. Each scene has its own background, grid, drawings, tokens, fog and paths.
+- Scenes can be **prepared** in advance, **created on the fly** (empty grid), or created by **uploading an image live** during play.
+- The GM switches the active scene. **Everyone always sees the same (active) scene**; players can't browse other scenes.
+
+## Board layers (bottom → top)
+1. **Background** (optional): an image uploaded by the GM. It can be moved and scaled.
+2. **Grid**: a square grid that can be moved and resized independently so it lines up with any grid already in the image.
+   - Coordinates use letters on one axis and numbers on the other (e.g. `C7`).
+   - Display modes: labels along the edges only, a label in every square, or off.
+3. **GM drawing (under fog)**: the GM can draw map details that stay hidden until revealed.
+4. **Tokens**: squares that snap to the grid and come in sizes 1×1, 2×2, 3×3… Owner assignment is advisory.
+   - Either an uploaded image, or a **quick token**: a coloured square with initials/short label (e.g. for enemies).
+   - Optional **name plate** on any token (toggle per token).
+5. **Fog of war**: a solid-colour overlay. The GM sees it translucent and players see it opaque. The GM uses brush/eraser and rectangle tools for manual reveal and re-hide. There is no line-of-sight logic. **Tokens (and their name plates) under the fog are hidden from players.**
+6. **Drawing (above fog)**: everyone draws here (freehand pen, colours, eraser). The GM chooses per stroke/tool whether to draw under or above the fog; players always draw above. There is a "clear drawings" action for the GM.
+7. **Movement paths**: visible to all.
+8. **Pointer/ping**: temporary marks that fade out and are visible to all, with the player's name/colour.
+
+## Movement with paths
+- Moving a token records the **path** it took through the squares, not just where it starts and ends. The path is shown to everyone (e.g. an arrow through square centres).
+- **Lifetime**: a path stays visible until the **next combatant's turn** starts in the initiative tracker. Outside combat (no active initiative), it stays until that token moves again or someone clears it.
+- Entry methods:
+  - Drag along a route on desktop. The path is captured as the sequence of squares passed through.
+  - Tap squares one after another (mainly on phones).
+  - Text input of coordinates, e.g. `C4 D5 E5`, on phones or as a fallback.
+
+## Phone controller view
+- A lightweight, mobile-first page for a player's own tokens: select a token, see a zoomed map around it, and enter a path by tapping or text, then confirm.
+- It does not need to be fully featured: it covers moving, pinging and possibly viewing handouts.
+
+## Initiative tracker
+- A simple ordered list of combatants (tokens and free-text entries) with no numbers.
+- Drag to reorder, mark the current turn, go to next, and add or remove entries.
+- **Everyone can edit it** (the GM sometimes delegates initiative to a player).
+- "Next turn" also clears the previous movement paths.
+
+## Handouts
+- The GM uploads an image or PDF and reveals it to **everyone** (default).
+- Later: private handouts for selected players.
+
+## Dice roller (nice-to-have)
+- Simple notation (e.g. `2d6+1`), with results in a shared log.
+
+## Persistence
+- Rooms and all their scenes are saved on the server so prepared maps and ongoing battles survive between sessions.
+
+## Explicitly out of scope (for now)
+Rules automation, HP/conditions, character sheets, line of sight / dynamic lighting, audio/video, user accounts, per-player scene browsing.
+
+## Open questions
+- How many rooms or campaigns run in parallel? (Probably one group.)
