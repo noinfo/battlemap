@@ -111,6 +111,19 @@
       @if (conn.isGm()) {
         <button
           type="button"
+          (click)="mapSizeDialogOpen.set(true)"
+          [title]="
+            'GM: change how many squares the map has (now ' +
+            conn.grid().cols +
+            ' × ' +
+            conn.grid().rows +
+            ')'
+          "
+        >
+          <app-icon name="grid" /> Map size
+        </button>
+        <button
+          type="button"
           (click)="clearDrawings(conn)"
           [disabled]="conn.strokes().length === 0"
           title="GM: remove all drawings from the map (can be undone)"
@@ -136,6 +149,23 @@
             </button>
           }
         </div>
+
+        @if (drawShape() !== 'free') {
+          <button
+            type="button"
+            class="snap-toggle"
+            [class.selected]="snap()"
+            [attr.aria-pressed]="snap()"
+            [title]="
+              snap()
+                ? 'Snapping is on: corners, ends and centres jump to grid lines and the middle of squares. Click to draw freely.'
+                : 'Snapping is off: shapes follow the pointer exactly. Click to snap to the grid.'
+            "
+            (click)="snap.set(!snap())"
+          >
+            <app-icon name="grid" /> Snap {{ snap() ? 'on' : 'off' }}
+          </button>
+        }
 
         <div class="pen-colors" role="group" aria-label="Colour">
           @for (c of penColors; track c) {
@@ -195,17 +225,6 @@
             </button>
           </div>
         }
-
-        @if (drawShape() !== 'free') {
-          <label class="toggle" title="Corners, ends and centres snap to the grid lines">
-            <input
-              type="checkbox"
-              [checked]="snap()"
-              (change)="snap.set($any($event.target).checked)"
-            />
-            Snap to grid
-          </label>
-        }
       </div>
     }
 
@@ -253,6 +272,14 @@
           </button>
         }
       </div>
+    }
+
+    @if (mapSizeDialogOpen()) {
+      <app-map-size-dialog
+        [connection]="conn"
+        (closed)="mapSizeDialogOpen.set(false)"
+        (applied)="onMapResized(conn)"
+      />
     }
 
     @if (gmDialogOpen()) {

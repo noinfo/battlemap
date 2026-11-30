@@ -24,6 +24,7 @@ See `docs/decisions.md` for the decisions behind the stack.
 - [ ] T1.4 Scenes: create empty, create from upload, list, GM switches the active scene for everyone
 - [ ] T1.5 Pan & zoom
 - [ ] T1.6 Background upload; move and scale
+- [x] T1.7a GM sets the map size (columns × rows, 2–40), undoable; tokens outside are moved to the edge
 - [ ] T1.7 Grid layer: size, offset, colour; alignment mode to match the image grid
 - [x] T1.8a Grid coordinates on the edges + subtle label in every square
 - [ ] T1.8b Coordinate display modes (edges / every square / off) as a setting

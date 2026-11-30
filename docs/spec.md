@@ -38,6 +38,7 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 
 1. **Background** (optional): an image uploaded by the GM. It can be moved and scaled.
 2. **Grid**: a square grid that can be moved and resized independently so it lines up with any grid already in the image.
+   - **Map size** (GM): number of squares across and down (2–40 each), shared with everyone and undoable. Tokens outside a smaller map are moved to the edge.
    - Coordinates use letters on one axis and numbers on the other (e.g. `C7`).
    - Implemented: labels along the edges plus a small, subtle label (e.g. `C7`) in the top-left corner of every square. Planned: a setting to choose edges only / every square / off.
 3. **GM drawing (under fog)**: the GM can draw map details that stay hidden until revealed.
@@ -49,7 +50,7 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 6. **Drawing (above fog)**: everyone draws here (see D11):
    - Shapes: freehand, straight line, rectangle, circle (dragged from the centre). Rectangles and circles can be outline only or filled (see-through, so tokens and the grid stay visible).
    - 8 colours (incl. white for dark maps), 3 line widths.
-   - "Snap to grid" (on by default) snaps corners, ends and centres to grid intersections.
+   - "Snap" (on by default, toggle next to the shapes) snaps corners, ends and centres to half squares: grid intersections, square centres and edge midpoints – so a circle can sit inside a single square. Off = shapes follow the pointer exactly. Drawing settings are remembered per device.
    - While drawing a shape, its size is shown in squares (line length, rectangle size, circle radius).
    - The eraser removes whole drawings it touches (outline shapes only on their line, filled shapes anywhere inside). Undo/redo for your own changes. The GM chooses per stroke/tool whether to draw under or above the fog; players always draw above. There is a "clear drawings" action for the GM.
 7. **Movement paths**: visible to all.

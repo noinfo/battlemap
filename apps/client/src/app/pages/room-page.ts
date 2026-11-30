@@ -23,8 +23,28 @@ import { ApiService } from '../core/api';
 import { IdentityService, PLAYER_COLORS } from '../core/identity.service';
 import { RoomConnection } from '../core/room-connection';
 import { GmDialog } from '../room/gm-dialog';
+import { MapSizeDialog } from '../room/map-size-dialog';
 import { TokenPanel } from '../room/token-panel';
 import { Icon } from '../ui/icon';
+
+const DRAW_SETTINGS_KEY = 'battlemap:draw-settings';
+
+interface DrawSettings {
+  color: string;
+  width: number;
+  shape: StrokeShape;
+  fill: boolean;
+  snap: boolean;
+}
+
+/** Drawing settings are remembered on this device (not per room). */
+function loadDrawSettings(): Partial<DrawSettings> {
+  try {
+    return JSON.parse(localStorage.getItem(DRAW_SETTINGS_KEY) ?? '{}') as Partial<DrawSettings>;
+  } catch {
+    return {};
+  }
+}
 
 interface Toast {
   message: string;
@@ -45,7 +65,7 @@ const SHAPE_HINTS: Record<StrokeShape, string> = {
 
 @Component({
   selector: 'app-room-page',
-  imports: [Board, RouterLink, TokenPanel, GmDialog, Icon],
+  imports: [Board, RouterLink, TokenPanel, GmDialog, MapSizeDialog, Icon],
   templateUrl: './room-page.html',
   styleUrl: './room-page.scss',
 })
@@ -87,11 +107,14 @@ export class RoomPage implements OnDestroy {
   readonly color = signal<string>(PLAYER_COLORS[0]);
 
   readonly tool = signal<Tool>('move');
-  readonly penColor = signal(PEN_COLORS[0]!);
-  readonly penWidth = signal<number>(PEN_WIDTHS.medium);
-  readonly drawShape = signal<StrokeShape>('free');
-  readonly drawFill = signal(false);
-  readonly snap = signal(true);
+  private readonly savedDraw = loadDrawSettings();
+  readonly penColor = signal(
+    PEN_COLORS.includes(this.savedDraw.color ?? '') ? this.savedDraw.color! : PEN_COLORS[0]!,
+  );
+  readonly penWidth = signal<number>(this.savedDraw.width ?? PEN_WIDTHS.medium);
+  readonly drawShape = signal<StrokeShape>(this.savedDraw.shape ?? 'free');
+  readonly drawFill = signal(this.savedDraw.fill ?? false);
+  readonly snap = signal(this.savedDraw.snap ?? true);
   readonly isAreaShape = computed(
     () => this.drawShape() === 'rect' || this.drawShape() === 'ellipse',
   );
@@ -109,10 +132,26 @@ export class RoomPage implements OnDestroy {
   readonly panelOpen = computed(() => this.addingToken() || this.selectedToken() !== undefined);
 
   readonly gmDialogOpen = signal(false);
+  readonly mapSizeDialogOpen = signal(false);
   readonly toast = signal<Toast | undefined>(undefined);
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    effect(() => {
+      const settings: DrawSettings = {
+        color: this.penColor(),
+        width: this.penWidth(),
+        shape: this.drawShape(),
+        fill: this.drawFill(),
+        snap: this.snap(),
+      };
+      try {
+        localStorage.setItem(DRAW_SETTINGS_KEY, JSON.stringify(settings));
+      } catch {
+        // not remembered – no problem
+      }
+    });
+
     // Rejoin automatically if this browser has been in the room before (D3).
     effect(() => {
       const roomId = this.roomId();
@@ -162,6 +201,14 @@ export class RoomPage implements OnDestroy {
     conn.clearStrokes();
     this.showToast({
       message: 'All drawings cleared.',
+      action: { label: 'Undo', run: () => conn.undo() },
+    });
+  }
+
+  onMapResized(conn: RoomConnection): void {
+    const { cols, rows } = conn.grid();
+    this.showToast({
+      message: `Map is now ${cols} × ${rows} squares.`,
       action: { label: 'Undo', run: () => conn.undo() },
     });
   }

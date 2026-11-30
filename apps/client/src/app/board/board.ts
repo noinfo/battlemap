@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import type { Stroke, StrokeShape, Token } from '@battlemap/shared';
 import Konva from 'konva';
-import { GRID, type RoomConnection } from '../core/room-connection';
+import type { RoomConnection } from '../core/room-connection';
 import { CELL, createGridLayer, LABEL_MARGIN } from './grid-layer';
 import { createDrawingNode, hasSize, measure, snapToGrid, type DrawingLike } from './shapes';
 import { renderTokenContent, setTokenActive } from './token-render';
@@ -73,6 +73,7 @@ export class Board {
   private readonly ready = signal(false);
 
   private stage!: Konva.Stage;
+  private gridLayer: Konva.Layer | undefined;
   private tokenLayer!: Konva.Layer;
   private drawLayer!: Konva.Layer;
   private liveLayer!: Konva.Layer;
@@ -112,12 +113,7 @@ export class Board {
       this.tokenLayer = new Konva.Layer();
       this.drawLayer = new Konva.Layer({ listening: false });
       this.liveLayer = new Konva.Layer({ listening: false });
-      this.stage.add(
-        createGridLayer(GRID.cols, GRID.rows),
-        this.tokenLayer,
-        this.drawLayer,
-        this.liveLayer,
-      );
+      this.stage.add(this.tokenLayer, this.drawLayer, this.liveLayer);
 
       this.setupZoom();
       this.setupPinchZoom();
@@ -141,6 +137,16 @@ export class Board {
         this.stage.destroy();
       });
       this.ready.set(true);
+    });
+
+    // Grid (rebuilt when the GM changes the map size), always the bottom layer.
+    effect(() => {
+      const grid = this.connection().grid();
+      if (!this.ready()) return;
+      this.gridLayer?.destroy();
+      this.gridLayer = createGridLayer(grid.cols, grid.rows);
+      this.stage.add(this.gridLayer);
+      this.gridLayer.moveToBottom();
     });
 
     // Tool switch: who listens to the pointer.
@@ -252,8 +258,9 @@ export class Board {
     node.on('dragend', () => {
       setTokenActive(node, meId(), false);
       const current = node.getAttr('token') as Token;
-      const col = clamp(Math.round(node.x() / CELL), 0, GRID.cols - current.size);
-      const row = clamp(Math.round(node.y() / CELL), 0, GRID.rows - current.size);
+      const grid = this.connection().grid();
+      const col = clamp(Math.round(node.x() / CELL), 0, grid.cols - current.size);
+      const row = clamp(Math.round(node.y() / CELL), 0, grid.rows - current.size);
       node.to({ x: col * CELL, y: row * CELL, duration: 0.08 });
 
       const connection = this.connection();

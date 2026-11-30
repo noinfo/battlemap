@@ -171,16 +171,11 @@
   }
 }
 
-.toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  cursor: pointer;
-
-  input {
-    width: 1.15rem;
-    height: 1.15rem;
-  }
+button.snap-toggle.selected {
+  background: #e3ecfd;
+  border-color: var(--primary);
+  color: #1d4fa8;
+  font-weight: 600;
 }
 
 .gm-badge {

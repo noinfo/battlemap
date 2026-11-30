@@ -5,6 +5,7 @@
  *   doc.getMap('tokens')   → id → Token          (plain JSON values, replaced as a whole on change)
  *   doc.getMap('strokes')  → id → Stroke
  *   doc.getMap('players')  → player id → PlayerIdentity (everyone who ever joined; for names/owners)
+ *   doc.getMap('settings') → 'grid' → GridSize
  *
  * Awareness state (ephemeral, per connected client) → PresenceState
  */
@@ -16,7 +17,25 @@ export const DOC_KEYS = {
   tokens: 'tokens',
   strokes: 'strokes',
   players: 'players',
+  settings: 'settings',
 } as const;
+
+/** Size of the battle map in squares (GM setting). */
+export interface GridSize {
+  cols: number;
+  rows: number;
+}
+
+export const DEFAULT_GRID: GridSize = { cols: 24, rows: 16 };
+export const GRID_LIMITS = { min: 2, max: 40 } as const;
+
+export function clampGridSize(size: Partial<GridSize> | undefined): GridSize {
+  const fix = (n: unknown, fallback: number) =>
+    typeof n === 'number' && Number.isFinite(n)
+      ? Math.min(GRID_LIMITS.max, Math.max(GRID_LIMITS.min, Math.round(n)))
+      : fallback;
+  return { cols: fix(size?.cols, DEFAULT_GRID.cols), rows: fix(size?.rows, DEFAULT_GRID.rows) };
+}
 
 export interface PlayerIdentity {
   /** Stable id, stored in the browser so a reconnect/rejoin keeps ownership. */

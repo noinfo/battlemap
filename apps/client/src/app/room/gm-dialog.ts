@@ -81,7 +81,7 @@ type Mode = 'loading' | 'claim' | 'login' | 'logged-in' | 'offline';
       }
     </section>
   `,
-  styleUrl: './gm-dialog.scss',
+  styleUrl: './dialog.scss',
 })
 export class GmDialog implements OnInit {
   readonly roomId = input.required<string>();

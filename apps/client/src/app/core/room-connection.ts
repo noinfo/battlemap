@@ -1,6 +1,8 @@
 import { computed, signal } from '@angular/core';
 import {
+  clampGridSize,
   DOC_KEYS,
+  type GridSize,
   YJS_PATH,
   type PlayerIdentity,
   type PresenceState,
@@ -18,9 +20,6 @@ export interface Peer extends PresenceState {
   isMe: boolean;
 }
 
-/** Board size in squares (spike values; scenes get their own grid settings in T1.7). */
-export const GRID = { cols: 24, rows: 16 } as const;
-
 /**
  * One live connection to a room: the shared Yjs document, the WebSocket provider and
  * Angular signals derived from both. Reconnects are handled by y-websocket (exponential
@@ -35,6 +34,7 @@ export class RoomConnection {
   readonly tokensMap = this.doc.getMap<Token>(DOC_KEYS.tokens);
   readonly strokesMap = this.doc.getMap<Stroke>(DOC_KEYS.strokes);
   readonly playersMap = this.doc.getMap<PlayerIdentity>(DOC_KEYS.players);
+  readonly settingsMap = this.doc.getMap<unknown>(DOC_KEYS.settings);
   private readonly provider: WebsocketProvider;
   private readonly undoManager: Y.UndoManager;
 
@@ -44,6 +44,8 @@ export class RoomConnection {
   readonly tokens = signal<Token[]>([]);
   readonly strokes = signal<Stroke[]>([]);
   readonly players = signal<PlayerIdentity[]>([]);
+  /** Map size in squares (GM setting, shared). */
+  readonly grid = signal<GridSize>(clampGridSize(undefined));
   readonly peers = signal<Peer[]>([]);
   readonly isGm = signal(false);
   readonly canUndo = signal(false);
@@ -86,8 +88,15 @@ export class RoomConnection {
       this.strokes.set(values.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))),
     );
     this.observeMap(this.playersMap, (values) => this.players.set(values));
+    const updateGrid = () => {
+      const next = clampGridSize(this.settingsMap.get('grid') as Partial<GridSize> | undefined);
+      const current = this.grid();
+      if (next.cols !== current.cols || next.rows !== current.rows) this.grid.set(next);
+    };
+    this.settingsMap.observe(updateGrid);
+    updateGrid();
 
-    this.undoManager = new Y.UndoManager([this.tokensMap, this.strokesMap], {
+    this.undoManager = new Y.UndoManager([this.tokensMap, this.strokesMap, this.settingsMap], {
       captureTimeout: 400,
     });
     const updateUndoState = () => {
@@ -198,8 +207,9 @@ export class RoomConnection {
     if (!token) return;
     const next: Token = { ...token, ...changes };
     // Keep it on the board when it grows.
-    next.col = Math.min(next.col, GRID.cols - next.size);
-    next.row = Math.min(next.row, GRID.rows - next.size);
+    const grid = this.grid();
+    next.col = Math.max(0, Math.min(next.col, grid.cols - next.size));
+    next.row = Math.max(0, Math.min(next.row, grid.rows - next.size));
     for (const key of Object.keys(next) as (keyof Token)[]) {
       if (next[key] === undefined) delete next[key];
     }
@@ -224,12 +234,38 @@ export class RoomConnection {
       }
       return true;
     };
-    for (let row = 0; row <= GRID.rows - size; row++) {
-      for (let col = 0; col <= GRID.cols - size; col++) {
+    const grid = this.grid();
+    for (let row = 0; row <= grid.rows - size; row++) {
+      for (let col = 0; col <= grid.cols - size; col++) {
         if (fits(col, row)) return { col, row };
       }
     }
     return { col: 0, row: 0 };
+  }
+
+  /** Tokens that would end up (partly) outside a map of the given size. */
+  tokensOutside(size: GridSize): Token[] {
+    return this.tokens().filter((t) => t.col + t.size > size.cols || t.row + t.size > size.rows);
+  }
+
+  /**
+   * GM: change the map size. Tokens that would be outside are moved to the nearest edge.
+   * One undo step reverts both.
+   */
+  setGridSize(size: GridSize): void {
+    const next = clampGridSize(size);
+    this.doc.transact(() => {
+      this.settingsMap.set('grid', next);
+      for (const t of this.tokensOutside(next)) {
+        const fitSize = Math.min(t.size, next.cols, next.rows);
+        this.tokensMap.set(t.id, {
+          ...t,
+          size: fitSize,
+          col: Math.max(0, Math.min(t.col, next.cols - fitSize)),
+          row: Math.max(0, Math.min(t.row, next.rows - fitSize)),
+        });
+      }
+    });
   }
 
   playerName(playerId: string | undefined): string | undefined {

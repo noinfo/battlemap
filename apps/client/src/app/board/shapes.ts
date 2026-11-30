@@ -81,9 +81,13 @@ function formatSquares(value: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
-/** Snap a board position to the nearest grid intersection. */
+/**
+ * Snap a board position to the nearest half square: grid intersections, square centres and
+ * edge midpoints. So a circle can be centred in a square with a radius of half a square.
+ */
 export function snapToGrid(p: Konva.Vector2d): Konva.Vector2d {
-  return { x: Math.round(p.x / CELL) * CELL, y: Math.round(p.y / CELL) * CELL };
+  const step = CELL / 2;
+  return { x: Math.round(p.x / step) * step, y: Math.round(p.y / step) * step };
 }
 
 function withAlpha(hex: string, alpha: number): string {
