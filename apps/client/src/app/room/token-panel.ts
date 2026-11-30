@@ -12,6 +12,7 @@ import { TOKEN_SIZES, type Token } from '@battlemap/shared';
 import { ApiService } from '../core/api';
 import { PLAYER_COLORS } from '../core/identity.service';
 import { initials, type RoomConnection } from '../core/room-connection';
+import { Icon } from '../ui/icon';
 
 const NOBODY = '';
 
@@ -21,6 +22,7 @@ const NOBODY = '';
  */
 @Component({
   selector: 'app-token-panel',
+  imports: [Icon],
   template: `
     <aside class="panel" [attr.aria-label]="isNew() ? 'Add a token' : 'Token'">
       <header>
@@ -156,6 +158,14 @@ const NOBODY = '';
               {{ isNew() ? 'Put on the map' : 'Save changes' }}
             </button>
             @if (!isNew()) {
+              <button
+                type="button"
+                (click)="duplicate()"
+                [disabled]="uploading()"
+                title="Put a copy next to it with the next number, e.g. Rat → Rat 1 → Rat 2. Press again for more."
+              >
+                <app-icon name="copy" /> Duplicate
+              </button>
               <button type="button" class="danger" (click)="remove()">Delete token</button>
             }
           </div>
@@ -171,6 +181,8 @@ export class TokenPanel {
   readonly token = input<Token | undefined>(undefined);
   readonly closed = output<void>();
   readonly deleted = output<Token>();
+  /** A copy was created; the page selects it so pressing Duplicate again continues the series. */
+  readonly duplicated = output<Token>();
 
   private readonly api = inject(ApiService);
   readonly colors = PLAYER_COLORS;
@@ -228,7 +240,8 @@ export class TokenPanel {
     }
   }
 
-  save(): void {
+  /** Writes the form to the token (edit) or creates a new token. */
+  private apply(): Token | undefined {
     const conn = this.connection();
     const name = this.name().trim();
     const fields = {
@@ -241,9 +254,23 @@ export class TokenPanel {
       ownerId: conn.isGm() ? this.ownerId() || undefined : (this.token()?.ownerId ?? conn.me.id),
     };
     const token = this.token();
-    if (token) conn.updateToken(token.id, fields);
-    else conn.createToken(fields);
+    if (token) {
+      conn.updateToken(token.id, fields);
+      return token;
+    }
+    return conn.createToken(fields);
+  }
+
+  save(): void {
+    this.apply();
     this.closed.emit();
+  }
+
+  duplicate(): void {
+    const token = this.apply(); // include edits made in the panel
+    if (!token) return;
+    const copy = this.connection().cloneToken(token.id);
+    if (copy) this.duplicated.emit(copy);
   }
 
   remove(): void {

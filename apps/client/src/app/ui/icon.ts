@@ -17,6 +17,7 @@ const PATHS = {
   rect: 'M4 6h16v12H4z',
   ellipse: 'M12 3a9 9 0 1 0 0.01 0z',
   grid: 'M4 4h16v16H4zM4 12h16M12 4v16',
+  copy: 'M8 8h12v12H8zM4 16V4h12',
 } as const;
 
 export type IconName = keyof typeof PATHS;

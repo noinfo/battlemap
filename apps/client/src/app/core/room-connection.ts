@@ -1,6 +1,8 @@
 import { computed, signal } from '@angular/core';
 import {
   clampGridSize,
+  copyLabel,
+  nextCopyName,
   DOC_KEYS,
   type GridSize,
   YJS_PATH,
@@ -216,24 +218,81 @@ export class RoomConnection {
     this.doc.transact(() => this.tokensMap.set(id, next));
   }
 
+  /**
+   * Copy a token (e.g. more rats or summons): next free number in the name ("Rat" → "Rat 1"),
+   * placed on the nearest free square next to the original. Same owner, size, colour, picture.
+   */
+  cloneToken(id: string): Token | undefined {
+    const original = this.tokensMap.get(id);
+    if (!original) return undefined;
+    const baseName = original.name?.trim() || original.label;
+    const name = nextCopyName(
+      baseName,
+      this.tokens().map((t) => t.name?.trim() || t.label),
+    );
+    const copy: Token = {
+      ...original,
+      id: randomId(),
+      name,
+      label: copyLabel(original.label, name),
+      ...this.nearestFreeCell(original),
+    };
+    this.doc.transact(() => this.tokensMap.set(copy.id, copy));
+    return copy;
+  }
+
   deleteToken(id: string): void {
     this.doc.transact(() => this.tokensMap.delete(id));
   }
 
-  /** Top-left-most position where a token of this size fits without overlapping (row by row). */
-  private firstFreeCell(size = 1): { col: number; row: number } {
+  /** Returns a check whether a token of `size` fits at a position without overlapping. */
+  private fitChecker(size: number): (col: number, row: number) => boolean {
     const occupied = new Set<string>();
     for (const t of this.tokens()) {
       for (let c = t.col; c < t.col + t.size; c++) {
         for (let r = t.row; r < t.row + t.size; r++) occupied.add(`${c}:${r}`);
       }
     }
-    const fits = (col: number, row: number) => {
+    const grid = this.grid();
+    return (col, row) => {
+      if (col < 0 || row < 0 || col + size > grid.cols || row + size > grid.rows) return false;
       for (let c = col; c < col + size; c++) {
         for (let r = row; r < row + size; r++) if (occupied.has(`${c}:${r}`)) return false;
       }
       return true;
     };
+  }
+
+  /** Free position closest to a token (ring by ring around it); falls back to its own spot. */
+  private nearestFreeCell(origin: Token): { col: number; row: number } {
+    const fits = this.fitChecker(origin.size);
+    const grid = this.grid();
+    const maxRadius = Math.max(grid.cols, grid.rows);
+    for (let radius = 1; radius <= maxRadius; radius++) {
+      let best: { col: number; row: number; dist: number } | undefined;
+      for (let dc = -radius; dc <= radius; dc++) {
+        for (let dr = -radius; dr <= radius; dr++) {
+          if (Math.max(Math.abs(dc), Math.abs(dr)) !== radius) continue;
+          // Step by the token's size so copies line up next to each other.
+          const col = origin.col + dc * origin.size;
+          const row = origin.row + dr * origin.size;
+          // Ties: same row before other rows, right before left, below before above.
+          const dist =
+            Math.hypot(dc, dr) +
+            (dr !== 0 ? 0.01 : 0) +
+            (dc < 0 ? 0.001 : 0) +
+            (dr < 0 ? 0.0001 : 0);
+          if (fits(col, row) && (!best || dist < best.dist)) best = { col, row, dist };
+        }
+      }
+      if (best) return { col: best.col, row: best.row };
+    }
+    return this.firstFreeCell(origin.size);
+  }
+
+  /** Top-left-most position where a token of this size fits without overlapping (row by row). */
+  private firstFreeCell(size = 1): { col: number; row: number } {
+    const fits = this.fitChecker(size);
     const grid = this.grid();
     for (let row = 0; row <= grid.rows - size; row++) {
       for (let col = 0; col <= grid.cols - size; col++) {

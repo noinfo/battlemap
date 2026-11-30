@@ -196,6 +196,12 @@ export class RoomPage implements OnDestroy {
     });
   }
 
+  onTokenDuplicated(copy: Token): void {
+    this.addingToken.set(false);
+    this.selectedTokenId.set(copy.id);
+    this.showToast({ message: `“${copy.name}” added next to it. Press Duplicate again for more.` });
+  }
+
   clearDrawings(conn: RoomConnection): void {
     if (conn.strokes().length === 0) return;
     conn.clearStrokes();

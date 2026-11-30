@@ -45,6 +45,7 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 4. **Tokens**: squares that snap to the grid and come in sizes 1×1, 2×2, 3×3… Owner assignment is advisory.
    - Either an uploaded image, or a **quick token**: a coloured square with initials/short label (e.g. for enemies).
    - Optional **name plate** on any token (toggle per token).
+   - **Duplicate** (token panel): copies a token next to the original with the next free number – Rat → Rat 1 → Rat 2 (initials R1, R2). The copy is selected, so pressing Duplicate again continues the series. Same owner, size, colour and picture.
    - **Ownership outline** (only while a token is picked up / being dragged, as a subtle hint): green = your token, red dashed = someone else's. At rest all tokens have a plain white outline. Explained in the hint bar.
 5. **Fog of war**: a solid-colour overlay. The GM sees it translucent and players see it opaque. The GM uses brush/eraser and rectangle tools for manual reveal and re-hide. There is no line-of-sight logic. **Tokens (and their name plates) under the fog are hidden from players.**
 6. **Drawing (above fog)**: everyone draws here (see D11):

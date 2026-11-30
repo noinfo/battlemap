@@ -31,6 +31,7 @@ See `docs/decisions.md` for the decisions behind the stack.
 - [ ] T1.8b Coordinate display modes (edges / every square / off) as a setting
 - [x] T1.9 Tokens: token panel to add/edit/delete; picture upload or initials, colour, sizes 1×1–4×4, snap to grid; several per player; GM assigns owners (or none for enemies)
 - [x] T1.10 Optional name plates on tokens
+- [x] T1.10a Duplicate tokens with automatic numbering (Rat → Rat 1 → Rat 2), placed next to the original
 - [x] T1.11 Token moving with ownership warning (non-blocking) + ownership outline while held
 - [ ] T1.12 Ping/pointer with fade-out (awareness)
 

@@ -249,6 +249,7 @@
           [token]="selectedToken()"
           (closed)="closePanel()"
           (deleted)="onTokenDeleted(conn, $event)"
+          (duplicated)="onTokenDuplicated($event)"
         />
       }
     </div>
