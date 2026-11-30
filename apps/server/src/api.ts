@@ -132,7 +132,9 @@ export function createApiHandler(dataDir: string) {
   }
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<boolean> => {
-    const { pathname } = new URL(req.url ?? '/', 'http://localhost');
+    // URL.parse returns null for malformed URLs such as "//" instead of throwing.
+    const pathname = URL.parse(req.url ?? '/', 'http://localhost')?.pathname;
+    if (pathname === undefined) return false; // the static handler answers 400
     const parts = pathname.split('/').filter(Boolean);
     try {
       if (pathname.startsWith(`${API_PATH}/`)) {

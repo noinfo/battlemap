@@ -7,6 +7,7 @@ const MIME_TYPES: Record<string, string> = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.ico': 'image/x-icon',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -67,10 +68,16 @@ export function createStaticHandler(rootDir: string) {
     }
 
     const isIndex = file === indexFile;
+    // Hashed bundle files (e.g. main-AB12CD34.js) can be cached forever; index.html must always
+    // be fresh; other public assets (icons, manifest) keep their name, so cache them only briefly.
+    const isHashed = /-[A-Za-z0-9]{8}\.[a-z0-9]+$/.test(path.basename(file));
     res.writeHead(200, {
       'content-type': MIME_TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
-      // Hashed bundle files can be cached forever; index.html must always be fresh.
-      'cache-control': isIndex ? 'no-cache' : 'public, max-age=31536000, immutable',
+      'cache-control': isIndex
+        ? 'no-cache'
+        : isHashed
+          ? 'public, max-age=31536000, immutable'
+          : 'public, max-age=86400',
     });
     if (req.method === 'HEAD') {
       res.end();

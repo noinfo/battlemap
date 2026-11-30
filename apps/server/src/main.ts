@@ -26,7 +26,7 @@ const wss = new WebSocketServer({ noServer: true });
 const alive = new WeakMap<WebSocket, boolean>();
 
 server.on('upgrade', (req, socket, head) => {
-  const { pathname } = new URL(req.url ?? '/', 'http://localhost');
+  const pathname = URL.parse(req.url ?? '/', 'http://localhost')?.pathname ?? '';
   const prefix = `${YJS_PATH}/`;
   const roomId = pathname.startsWith(prefix) ? pathname.slice(prefix.length) : '';
   if (!isValidRoomId(roomId)) {

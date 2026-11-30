@@ -13,6 +13,7 @@ See `docs/decisions.md` for the decisions behind the stack.
 - [x] T0.4c CI: build, format check, unit tests, sync smoke test against the release bundle
 - [ ] T0.4e Linting (ESLint/oxlint)
 - [x] T0.5 UX baseline: icon + label buttons with tooltips (icon-only on phones), per-tool hint bar, undo/redo via Y.UndoManager (own changes only), connection status, toasts with Undo
+- [x] T0.7 App icon: favicon (SVG + ICO), home-screen icons and web manifest; unhashed public assets cached for one day only
 - [x] T0.6 Spike: Yjs + Konva prototype – grid with coordinates, quick tokens with name plates, live drag via awareness, ownership toast, presence list, connection status, rejoin from localStorage, file persistence (verified by `scripts/sync-smoke-test.mjs` and a two-browser test)
 
 ## Phase 1 – Shared board (MVP core)
