@@ -85,7 +85,7 @@ export interface Token {
   showNamePlate?: boolean;
 }
 
-export type StrokeShape = 'free' | 'line' | 'rect' | 'ellipse';
+export type StrokeShape = 'free' | 'line' | 'rect' | 'ellipse' | 'text';
 
 /**
  * Something drawn on the map, like with a wet-erase marker. Points are board pixels:
@@ -93,6 +93,7 @@ export type StrokeShape = 'free' | 'line' | 'rect' | 'ellipse';
  * - line:    start and end [x1, y1, x2, y2]
  * - rect:    two opposite corners [x1, y1, x2, y2]
  * - ellipse: centre and a point on the edge [cx, cy, ex, ey] (a circle)
+ * - text:    top-left corner [x, y]; the words are in `text`, the size in `fontSize`
  */
 export interface Stroke {
   id: string;
@@ -105,6 +106,9 @@ export interface Stroke {
   width: number;
   /** rect/ellipse: filled (translucent) instead of outline only. */
   fill?: boolean;
+  /** text: the words (may contain line breaks) and the letter size in board pixels. */
+  text?: string;
+  fontSize?: number;
   authorId: string;
   createdAt: number;
 }
@@ -120,6 +124,9 @@ export const PEN_COLORS = [
   '#795548',
 ];
 export const PEN_WIDTHS = { thin: 3, medium: 6, thick: 14 } as const;
+/** Text sizes (board pixels; a square is 50) matching the thin / medium / thick choice. */
+export const TEXT_SIZES: Record<number, number> = { 3: 16, 6: 24, 14: 36 };
+export const TEXT_MAX_LENGTH = 200;
 
 export interface PresenceState {
   user: PlayerIdentity;
@@ -127,7 +134,10 @@ export interface PresenceState {
   /** Token currently being dragged by this user, with its live pixel position on the board. */
   drag?: { tokenId: string; x: number; y: number } | null;
   /** Line currently being drawn (not yet committed to the document). */
-  drawing?: Pick<Stroke, 'shape' | 'points' | 'color' | 'width' | 'fill'> | null;
+  drawing?: Pick<
+    Stroke,
+    'shape' | 'points' | 'color' | 'width' | 'fill' | 'text' | 'fontSize'
+  > | null;
 }
 
 /** Room ids are used in URLs and file names: keep them simple. */

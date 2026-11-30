@@ -181,7 +181,7 @@
           }
         </div>
 
-        @if (drawShape() !== 'free') {
+        @if (drawShape() !== 'free' && !isText()) {
           <button
             type="button"
             class="snap-toggle"
@@ -212,11 +212,15 @@
               type="button"
               [class.selected]="penWidth() === w.value"
               [attr.aria-pressed]="penWidth() === w.value"
-              [attr.aria-label]="w.label + ' line'"
-              [title]="w.label + ' line'"
+              [attr.aria-label]="isText() ? w.label + ' text' : w.label + ' line'"
+              [title]="isText() ? w.label + ' text' : w.label + ' line'"
               (click)="penWidth.set(w.value)"
             >
-              <span class="width-bar" [style.height.px]="w.value"></span>
+              @if (isText()) {
+                <span class="text-size" [style.font-size.px]="textPreviewSize(w.value)">A</span>
+              } @else {
+                <span class="width-bar" [style.height.px]="w.value"></span>
+              }
             </button>
           }
         </div>

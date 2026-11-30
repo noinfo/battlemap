@@ -1,8 +1,12 @@
 import type { Stroke } from '@battlemap/shared';
 import Konva from 'konva';
+import { isLightColor } from '../ui/colors';
 import { CELL } from './grid-layer';
 
-export type DrawingLike = Pick<Stroke, 'shape' | 'points' | 'color' | 'width' | 'fill'>;
+export type DrawingLike = Pick<
+  Stroke,
+  'shape' | 'points' | 'color' | 'width' | 'fill' | 'text' | 'fontSize'
+>;
 
 /** Generous hit area so the eraser doesn't need pixel precision. */
 const ERASER_HIT_WIDTH = 22;
@@ -37,6 +41,8 @@ export function createDrawingNode(d: DrawingLike): Konva.Shape {
         ...areaFill(d),
         ...stroke,
       });
+    case 'text':
+      return createTextNode(d);
     case 'free':
       return new Konva.Line({
         points: d.points,
@@ -53,9 +59,38 @@ function areaFill(d: DrawingLike): Konva.ShapeConfig {
   return d.fill ? { fill: withAlpha(d.color, FILL_OPACITY) } : { fillEnabled: false };
 }
 
+/**
+ * Text with an outline in the opposite brightness, so it stays readable on any map picture
+ * (dark text gets a white halo, light text a dark one).
+ */
+function createTextNode(d: DrawingLike): Konva.Text {
+  const fontSize = d.fontSize ?? 24;
+  const [x = 0, y = 0] = d.points;
+  return new Konva.Text({
+    x,
+    y,
+    text: d.text ?? '',
+    fontSize,
+    fontStyle: 'bold',
+    lineHeight: 1.15,
+    fill: d.color,
+    stroke: isLightColor(d.color) ? '#1a1a1a' : '#ffffff',
+    strokeWidth: Math.max(2, fontSize / 7),
+    fillAfterStrokeEnabled: true,
+    lineJoin: 'round',
+    // Generous hit area: the whole text box reacts to taps, drags and the eraser.
+    // (Konva's own hit area for text is just the letters – gaps between them would miss.)
+    hitFunc: (ctx, shape) => {
+      ctx.setAttr('fillStyle', shape.colorKey);
+      ctx.fillRect(-4, -4, shape.width() + 8, shape.height() + 8);
+    },
+  });
+}
+
 /** Is the shape big enough to keep? (A click without dragging draws nothing for shapes.) */
 export function hasSize(d: DrawingLike): boolean {
   if ((d.shape ?? 'free') === 'free') return true;
+  if (d.shape === 'text') return (d.text ?? '').trim().length > 0;
   const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = d.points;
   return Math.hypot(x2 - x1, y2 - y1) >= 4;
 }
@@ -72,6 +107,7 @@ export function measure(d: DrawingLike): string | undefined {
     case 'ellipse':
       return `radius ${squares(Math.hypot(x2 - x1, y2 - y1))} squares`;
     case 'free':
+    case 'text':
       return undefined;
   }
 }

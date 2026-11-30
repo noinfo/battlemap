@@ -82,6 +82,9 @@ same risk, and building Angular on a shared host is heavy anyway.
 - The eraser removes whole lines it touches (generous hit area) instead of pixels – simple, syncs cleanly, and any
   mistake is one Undo away.
 - Undo/redo uses `Y.UndoManager` over tokens and strokes. It only undoes your own changes, never someone else's.
+- Texts are drawings too (`shape: 'text'` with the words and size), so erasing, undo, scenes and syncing work the same.
+  Moving or re-wording replaces the stored value as a whole. Writing uses one HTML text field that is kept ready and
+  focused inside the tap itself – otherwise iPad Safari doesn't open the keyboard.
 
 ## D12 – Initiative stored as one list; drag & drop via Angular CDK (2026-11-30)
 

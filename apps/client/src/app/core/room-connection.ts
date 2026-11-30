@@ -550,6 +550,13 @@ export class RoomConnection {
     this.doc.transact(() => this.strokesMap.set(full.id, full));
   }
 
+  /** Change a drawing, e.g. move or re-word a text (undoable). */
+  updateStroke(id: string, changes: Partial<Omit<Stroke, 'id' | 'authorId' | 'createdAt'>>): void {
+    const stroke = this.strokesMap.get(id);
+    if (!stroke) return;
+    this.doc.transact(() => this.strokesMap.set(id, { ...stroke, ...changes }));
+  }
+
   deleteStrokes(ids: string[]): void {
     if (ids.length === 0) return;
     this.doc.transact(() => ids.forEach((id) => this.strokesMap.delete(id)));

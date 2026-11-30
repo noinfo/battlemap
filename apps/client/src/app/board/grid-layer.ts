@@ -56,22 +56,52 @@ export function createGridLayer(
     );
   }
 
-  // Square labels follow the grid's look (hidden grid = hidden labels).
+  // Square labels. On plain paper they're a subtle grey. Over a map picture the background can be
+  // anything, so each label sits on a small dark, see-through pill with white letters – readable
+  // on light and dark areas alike – and stays visible even when the grid lines are faint
+  // (0 % hides the labels too, like the grid).
   const isDefault = style.color === DEFAULT_GRID_STYLE.color;
-  const cellLabels = new Konva.Group({ opacity: isDefault ? style.opacity : style.opacity * 0.8 });
+  const labelOpacity = overPicture
+    ? style.opacity > 0
+      ? 1
+      : 0
+    : isDefault
+      ? style.opacity
+      : style.opacity * 0.8;
+  const cellLabels = new Konva.Group({ opacity: labelOpacity, listening: false });
   layer.add(cellLabels);
-  for (let c = 0; c < cols; c++) {
-    for (let r = 0; r < rows; r++) {
-      cellLabels.add(
-        new Konva.Text({
-          x: c * CELL + 3,
-          y: r * CELL + 3,
-          text: formatCell({ col: c, row: r }),
-          fontSize: 9,
-          fill: isDefault ? '#c8c1b2' : style.color,
-          listening: false,
-        }),
-      );
+  if (labelOpacity > 0) {
+    for (let c = 0; c < cols; c++) {
+      for (let r = 0; r < rows; r++) {
+        const text = formatCell({ col: c, row: r });
+        if (overPicture) {
+          const label = new Konva.Label({ x: c * CELL + 2, y: r * CELL + 2, listening: false });
+          label.add(
+            new Konva.Tag({ fill: 'rgba(15, 15, 15, 0.55)', cornerRadius: 3, listening: false }),
+            new Konva.Text({
+              text,
+              fontSize: 9,
+              padding: 2,
+              fill: '#ffffff',
+              listening: false,
+              perfectDrawEnabled: false,
+            }),
+          );
+          cellLabels.add(label);
+        } else {
+          cellLabels.add(
+            new Konva.Text({
+              x: c * CELL + 3,
+              y: r * CELL + 3,
+              text,
+              fontSize: 9,
+              fill: isDefault ? '#c8c1b2' : style.color,
+              listening: false,
+              perfectDrawEnabled: false,
+            }),
+          );
+        }
+      }
     }
   }
   return layer;

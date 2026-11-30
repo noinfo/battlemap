@@ -1,4 +1,4 @@
-# Battlemap – Task Plan (v0.7, 2026-11-30)
+# Battlemap – Task Plan (v0.8, 2026-11-30)
 
 See `docs/decisions.md` for the decisions behind the stack. Mirrored in the claude.ai project as `plan/tasks.md`.
 Live: https://battlemap.noinfo.de · Legend: `[x]` done · `[ ]` open · `[~]` partly done · _(later)_ deferred
@@ -53,6 +53,7 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 - [x] T1.7a _(added)_ GM sets the map size (columns × rows, 2–40), undoable; tokens outside are moved to the edge (now per scene, in "Map setup")
 - [x] T1.7 Grid alignment: instead of bending the grid, the picture is moved and scaled to match it – "squares across in the picture", size ±0.5 %/±5 %, drag the picture on the map, nudge arrows, "top-left corner", "map size to picture"; grid line colour (light/dark/white/custom) and visibility 0–100 % (square labels follow)
 - [x] T1.8a Grid coordinates on the edges + subtle label in every square
+- [x] T1.8c _(added)_ Readable square labels over map pictures: white letters on small dark see-through pills, independent of faint grid lines
 - [ ] T1.8b _(later)_ Coordinate display modes (edges / every square / off) as a setting
 - [x] T1.9 Tokens: token panel to add/edit/delete; picture upload or initials, colour, sizes 1×1–4×4, snap to grid; several per player; GM assigns owners (or none for enemies)
 - [x] T1.9a _(added)_ Picture cropper: choose the visible square part before uploading (drag, corner handle or slider; touch-friendly)
@@ -67,6 +68,7 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 
 - [x] T2.1 Freehand drawing for all: colours, 3 widths, whole-stroke eraser, live preview while drawing, GM "Clear drawings" (undoable; per scene)
 - [x] T2.1b _(added)_ Shapes: line, rectangle, circle (outline/filled), snap to half squares with on/off toggle, live measurement in squares, 8 colours + custom; settings remembered per device
+- [x] T2.1c _(added)_ Text tool: tap to write, tap to change, drag to move (in the Text tool); 3 sizes, any colour, contrasting outline; works with eraser and undo; keyboard opens on iPads (field focused within the tap)
 - [ ] T2.2 **(priority 2)** GM drawing layer choice (under / above fog) (needs T2.5)
 - [x] T2.3 Initiative tracker: drag & drop list (mouse + touch), add all/single tokens or free text, start/next/previous with round counter, tap to give the turn, gold ring on the map, toolbar shows whose turn it is; editable by everyone, undoable
 - [ ] T2.4 **(priority 4)** Movement paths: capture squares while dragging, render for all, clear on next turn (fallback: next move / manual)

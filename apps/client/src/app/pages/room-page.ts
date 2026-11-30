@@ -65,6 +65,7 @@ const SHAPE_HINTS: Record<StrokeShape, string> = {
   line: 'Drag to draw a straight line – its length is shown in squares',
   rect: 'Drag from one corner to the opposite corner',
   ellipse: 'Drag from the centre outwards – the radius is shown in squares',
+  text: 'Tap the map to write · tap a text to change it · drag a text to move it · Enter to finish',
 };
 
 @Component({
@@ -108,6 +109,11 @@ export class RoomPage implements OnDestroy {
     { id: 'line', label: 'Line', title: 'Straight line, e.g. a wall' },
     { id: 'rect', label: 'Rectangle', title: 'Rectangle, e.g. a room or a table' },
     { id: 'ellipse', label: 'Circle', title: 'Circle from the centre, e.g. a spell area' },
+    {
+      id: 'text',
+      label: 'Text',
+      title: 'Write on the map – tap a text later to change or move it',
+    },
   ];
   readonly hint = computed(() => {
     const tool = this.tool();
@@ -132,6 +138,12 @@ export class RoomPage implements OnDestroy {
   readonly isAreaShape = computed(
     () => this.drawShape() === 'rect' || this.drawShape() === 'ellipse',
   );
+  readonly isText = computed(() => this.drawShape() === 'text');
+
+  /** Size of the "A" on the text size buttons. */
+  textPreviewSize(width: number): number {
+    return { 3: 12, 6: 16, 14: 21 }[width] ?? 16;
+  }
 
   readonly selectedTokenId = signal<string | undefined>(undefined);
   readonly addingToken = signal(false);

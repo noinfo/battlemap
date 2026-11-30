@@ -16,6 +16,7 @@ const PATHS = {
   line: 'M5 19L19 5',
   rect: 'M4 6h16v12H4z',
   ellipse: 'M12 3a9 9 0 1 0 0.01 0z',
+  text: 'M5 6V4h14v2M12 4v16M9 20h6',
   grid: 'M4 4h16v16H4zM4 12h16M12 4v16',
   copy: 'M8 8h12v12H8zM4 16V4h12',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',

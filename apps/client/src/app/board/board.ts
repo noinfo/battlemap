@@ -14,6 +14,8 @@ import {
 } from '@angular/core';
 import {
   gridStyleOf,
+  TEXT_MAX_LENGTH,
+  TEXT_SIZES,
   type SceneBackground,
   type Stroke,
   type StrokeShape,
@@ -32,14 +34,30 @@ const MAX_SCALE = 3;
 const DRAG_BROADCAST_MS = 50;
 const DRAW_BROADCAST_MS = 60;
 
+// A press only becomes a drag after a few pixels, so taps (select a token, edit a text) stay taps.
+Konva.dragDistance = 4;
+
 @Component({
   selector: 'app-board',
   template: `<div
-    #container
-    class="board"
-    [class]="'board tool-' + tool()"
-    aria-label="Battle map"
-  ></div>`,
+      #container
+      class="board"
+      [class]="
+        'board tool-' + tool() + (tool() === 'draw' && drawShape() === 'text' ? ' text-mode' : '')
+      "
+      aria-label="Battle map"
+    ></div>
+    <!-- One text field, kept ready: iPads only open the keyboard if it is focused during the tap. -->
+    <textarea
+      #textEditor
+      class="text-editor"
+      rows="1"
+      aria-label="Text on the map"
+      [attr.maxlength]="textMaxLength"
+      (keydown)="onTextKey($event)"
+      (input)="autosizeEditor()"
+      (blur)="commitText()"
+    ></textarea>`,
   styles: `
     :host {
       display: block;
@@ -57,6 +75,35 @@ const DRAW_BROADCAST_MS = 60;
     }
     .tool-erase {
       cursor: cell;
+    }
+    .text-mode {
+      cursor: text;
+    }
+    .text-editor {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 3;
+      margin: 0;
+      padding: 0 2px;
+      border: 1px dashed #2f6fdb;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.85);
+      font-family: inherit;
+      font-weight: 700;
+      line-height: 1.15;
+      resize: none;
+      overflow: hidden;
+      white-space: pre;
+      min-width: 3ch;
+      outline: none;
+      /* Hidden until a text is being written. */
+      opacity: 0;
+      pointer-events: none;
+    }
+    .text-editor.active {
+      opacity: 1;
+      pointer-events: auto;
     }
   `,
 })
@@ -78,6 +125,11 @@ export class Board {
   readonly movedOthersToken = output<{ ownerName: string | undefined }>();
 
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>('container');
+  private readonly textEditor = viewChild.required<ElementRef<HTMLTextAreaElement>>('textEditor');
+  readonly textMaxLength = TEXT_MAX_LENGTH;
+  /** Text being written or changed (board position; id = existing text). */
+  private textEdit:
+    { id?: string; x: number; y: number; color: string; fontSize: number } | undefined;
   private readonly ready = signal(false);
 
   private stage!: Konva.Stage;
@@ -129,6 +181,7 @@ export class Board {
       this.setupZoom();
       this.setupPinchZoom();
       this.setupPointerTools();
+      this.setupTextTool();
 
       this.stage.on('click tap', (e) => {
         if (this.tool() === 'move' && e.target === this.stage) this.selectedTokenId.set(undefined);
@@ -184,13 +237,20 @@ export class Board {
     effect(() => {
       const align = this.alignMode();
       const tool = this.tool();
+      this.drawShape();
+      this.connection().strokes(); // new text nodes need the right draggable state too
       if (!this.ready()) return;
       untracked(() => {
         this.backgroundLayer.listening(align);
         this.backgroundNode?.draggable(align);
         this.tokenLayer.listening(!align && tool === 'move');
         this.tokenNodes.forEach((node) => node.draggable(!align && tool === 'move'));
-        this.drawLayer.listening(!align && tool === 'erase');
+        // Erasing, and the text tool (tap a text to change it, drag it to move it).
+        const textMode = tool === 'draw' && this.drawShape() === 'text';
+        this.drawLayer.listening(!align && (tool === 'erase' || textMode));
+        this.strokeNodes.forEach((node) =>
+          node.draggable(!align && textMode && node instanceof Konva.Text),
+        );
         this.stage.draggable(align || tool === 'move');
       });
     });
@@ -378,9 +438,14 @@ export class Board {
     const seen = new Set<string>();
     for (const stroke of strokes) {
       seen.add(stroke.id);
+      const existing = this.strokeNodes.get(stroke.id);
+      // Drawings are replaced as a whole when changed (e.g. a text moved or re-worded).
+      if (existing && existing.getAttr('stroke-data') !== stroke) {
+        existing.destroy();
+        this.strokeNodes.delete(stroke.id);
+      }
       if (!this.strokeNodes.has(stroke.id)) {
-        const node = createDrawingNode(stroke);
-        node.setAttr('strokeId', stroke.id);
+        const node = this.createStrokeNode(stroke);
         this.strokeNodes.set(stroke.id, node);
         this.drawLayer.add(node);
       }
@@ -393,6 +458,125 @@ export class Board {
     }
     // Keep stacking order = creation order.
     strokes.forEach((s, i) => this.strokeNodes.get(s.id)?.zIndex(i));
+  }
+
+  private createStrokeNode(stroke: Stroke): Konva.Shape {
+    const node = createDrawingNode(stroke);
+    node.setAttr('strokeId', stroke.id);
+    node.setAttr('stroke-data', stroke);
+    if (node instanceof Konva.Text) {
+      node.on('dragend', () =>
+        this.connection().updateStroke(stroke.id, { points: [node.x(), node.y()] }),
+      );
+      node.on('mouseenter', () => {
+        if (node.draggable()) this.stage.container().style.cursor = 'move';
+      });
+      node.on('mouseleave', () => (this.stage.container().style.cursor = ''));
+    }
+    return node;
+  }
+
+  /* ---------- text ---------- */
+
+  private setupTextTool(): void {
+    // Text tool: tap empty space to write, tap a text to change it (drag = move, see above).
+    this.stage.on('click tap', (e) => {
+      if (this.tool() !== 'draw' || this.drawShape() !== 'text' || this.alignMode()) return;
+      if (this.textEdit) return; // the blur of the open editor finishes it first
+      const target = e.target;
+      const id = target instanceof Konva.Text ? (target.getAttr('strokeId') as string) : undefined;
+      const stroke = id
+        ? this.connection()
+            .strokes()
+            .find((s) => s.id === id)
+        : undefined;
+      if (stroke) {
+        const [x = 0, y = 0] = stroke.points;
+        target.hide();
+        this.openTextEditor(
+          { id, x, y, color: stroke.color, fontSize: stroke.fontSize ?? 24 },
+          stroke.text ?? '',
+        );
+      } else {
+        const pos = this.stage.getRelativePointerPosition();
+        if (!pos) return;
+        const fontSize = TEXT_SIZES[this.penWidth()] ?? 24;
+        // The tap marks where the first line starts (middle of the letters).
+        this.openTextEditor(
+          { x: pos.x, y: pos.y - fontSize * 0.6, color: this.penColor(), fontSize },
+          '',
+        );
+      }
+    });
+  }
+
+  /** Must run inside the tap handler, so iPads open the keyboard. */
+  private openTextEditor(edit: NonNullable<Board['textEdit']>, text: string): void {
+    this.textEdit = edit;
+    const el = this.textEditor().nativeElement;
+    const scale = this.stage.scaleX();
+    const screen = this.stage.getAbsoluteTransform().point({ x: edit.x, y: edit.y });
+    el.value = text;
+    el.style.left = `${screen.x}px`;
+    el.style.top = `${screen.y}px`;
+    el.style.fontSize = `${edit.fontSize * scale}px`;
+    el.style.color = edit.color;
+    el.classList.add('active');
+    this.autosizeEditor();
+    el.focus();
+    el.setSelectionRange(text.length, text.length);
+  }
+
+  autosizeEditor(): void {
+    const el = this.textEditor().nativeElement;
+    el.style.width = '0';
+    el.style.height = '0';
+    el.style.width = `${el.scrollWidth + 8}px`;
+    el.style.height = `${el.scrollHeight}px`;
+  }
+
+  onTextKey(event: KeyboardEvent): void {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      this.textEditor().nativeElement.blur(); // → commitText
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      this.closeTextEditor();
+    }
+  }
+
+  /** Enter, tapping elsewhere or switching tools: save the text (empty = remove it). */
+  commitText(): void {
+    const edit = this.textEdit;
+    if (!edit) return;
+    const text = this.textEditor()
+      .nativeElement.value.replace(/\s+$/, '')
+      .slice(0, TEXT_MAX_LENGTH);
+    const conn = this.connection();
+    if (edit.id) {
+      if (text.trim()) conn.updateStroke(edit.id, { text });
+      else conn.deleteStrokes([edit.id]);
+    } else if (text.trim()) {
+      conn.addStroke({
+        shape: 'text',
+        points: [edit.x, edit.y],
+        text,
+        fontSize: edit.fontSize,
+        color: edit.color,
+        width: this.penWidth(),
+      });
+    }
+    this.closeTextEditor();
+  }
+
+  private closeTextEditor(): void {
+    const edit = this.textEdit;
+    this.textEdit = undefined;
+    const el = this.textEditor().nativeElement;
+    el.classList.remove('active');
+    el.value = '';
+    if (document.activeElement === el) el.blur();
+    if (edit?.id) this.strokeNodes.get(edit.id)?.show();
   }
 
   /* ---------- presence ---------- */
@@ -449,6 +633,7 @@ export class Board {
       const tool = this.tool();
       if (tool === 'draw') {
         const shape = this.drawShape();
+        if (shape === 'text') return; // handled on tap
         const pos = this.boardPointer(shape);
         if (!pos) return;
         const drawing: DrawingLike = {
@@ -538,6 +723,7 @@ export class Board {
   }
 
   private endGesture(): void {
+    if (this.textEdit && this.tool() !== 'draw') this.commitText();
     const gesture = this.gesture;
     this.gesture = undefined;
     if (gesture?.kind !== 'draw') return;

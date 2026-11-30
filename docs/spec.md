@@ -49,7 +49,9 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 2. **Grid**: squares stay fixed; the **picture is moved and scaled to match them** (D13), so tokens, drawings and fog
    always sit on clean squares. Tools: "squares across in the picture", size ±0.5 % / ±5 %, drag the picture, nudge
    arrows, "top-left corner", "map size to picture". Grid lines: colour (light/dark/white/custom) and visibility 0–100 %
-   (square labels follow; 0 % hides them, e.g. when the picture has its own squares).
+   (0 % hides the lines and the square labels, e.g. when the picture has its own squares).
+   - **Square labels over a picture** sit on small dark, see-through pills with white letters, so they stay readable
+     on light and dark parts of a map and don't fade with faint grid lines. On plain paper they stay subtle grey.
    - **Map size** (GM): number of squares across and down (2–40 each), shared with everyone and undoable. Tokens outside a smaller map are moved to the edge.
    - Coordinates use letters on one axis and numbers on the other (e.g. `C7`).
    - Implemented: labels along the edges plus a small, subtle label (e.g. `C7`) in the top-left corner of every square. Planned: a setting to choose edges only / every square / off.
@@ -66,6 +68,10 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 5. **Fog of war**: a solid-colour overlay. The GM sees it translucent and players see it opaque. The GM uses brush/eraser and rectangle tools for manual reveal and re-hide. There is no line-of-sight logic. **Tokens (and their name plates) under the fog are hidden from players.**
 6. **Drawing (above fog)**: everyone draws here (see D11):
    - Shapes: freehand, straight line, rectangle, circle (dragged from the centre). Rectangles and circles can be outline only or filled (see-through, so tokens and the grid stay visible).
+   - **Text:** tap the map to write (Enter finishes, Shift+Enter = new line, Esc cancels); tap a text to change it
+     (emptying it removes it); drag a text to move it – all while the Text tool is selected. Three sizes (the line
+     width buttons), any colour. Texts get an outline in the opposite brightness so they read on any map picture.
+     The eraser and Undo work on texts too.
    - 8 colours (incl. white for dark maps) plus a custom colour picker, 3 line widths.
    - "Snap" (on by default, toggle next to the shapes) snaps corners, ends and centres to half squares: grid intersections, square centres and edge midpoints – so a circle can sit inside a single square. Off = shapes follow the pointer exactly. Drawing settings are remembered per device.
    - While drawing a shape, its size is shown in squares (line length, rectangle size, circle radius).
