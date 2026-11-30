@@ -2,6 +2,7 @@ import {
   Component,
   computed,
   effect,
+  HostListener,
   inject,
   input,
   OnDestroy,
@@ -9,134 +10,36 @@ import {
   untracked,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { isValidRoomId, type PlayerIdentity } from '@battlemap/shared';
-import { Board } from '../board/board';
+import {
+  isValidRoomId,
+  PEN_COLORS,
+  PEN_WIDTHS,
+  type PlayerIdentity,
+  type Token,
+} from '@battlemap/shared';
+import { Board, type Tool } from '../board/board';
+import { ApiService } from '../core/api';
 import { IdentityService, PLAYER_COLORS } from '../core/identity.service';
 import { RoomConnection } from '../core/room-connection';
+import { GmDialog } from '../room/gm-dialog';
+import { TokenPanel } from '../room/token-panel';
+import { Icon } from '../ui/icon';
+
+interface Toast {
+  message: string;
+  action?: { label: string; run: () => void };
+}
+
+const TOOL_HINTS: Record<Tool, string> = {
+  move: 'Drag a token to move it, tap it to edit · drag empty space to pan · scroll or pinch to zoom',
+  draw: 'Draw on the map – everyone sees it right away · Undo removes your last line',
+  erase: 'Swipe over a line to erase it · Undo brings it back',
+};
 
 @Component({
   selector: 'app-room-page',
-  imports: [Board, RouterLink],
-  template: `
-    @if (!validRoom()) {
-      <main class="center">
-        <p>This room link doesn't look right.</p>
-        <a routerLink="/">Back to start</a>
-      </main>
-    } @else if (connection(); as conn) {
-      <div class="room">
-        <header class="toolbar">
-          <button
-            type="button"
-            class="leave"
-            (click)="leave()"
-            title="Back to the start page, e.g. to switch rooms. Your tokens stay on the map and you can come back any time."
-          >
-            <span aria-hidden="true">←</span> Leave room
-          </button>
-
-          <span class="room-name" title="Room name – share the link from your address bar">
-            {{ roomId() }}
-          </span>
-
-          <button
-            type="button"
-            (click)="addToken(conn)"
-            title="Puts a token with your initials on the map. Drag it to move."
-          >
-            <span aria-hidden="true">＋</span> Add my token
-          </button>
-
-          <span class="spacer"></span>
-
-          <ul class="players" aria-label="Players online">
-            @for (player of conn.onlinePlayers(); track player.user.id) {
-              <li
-                [style.--player-color]="player.user.color"
-                [title]="player.user.name + ' is online'"
-              >
-                {{ player.user.name }}
-                @if (player.user.id === conn.me.id) {
-                  (you)
-                }
-              </li>
-            }
-          </ul>
-
-          <span
-            class="status"
-            [class]="'status ' + conn.status()"
-            role="status"
-            [title]="statusHint(conn)"
-          >
-            {{ statusLabel(conn) }}
-          </span>
-        </header>
-
-        <app-board
-          class="board"
-          [connection]="conn"
-          (movedOthersToken)="
-            showToast(
-              $event.ownerName
-                ? 'You moved ' + $event.ownerName + '’s token. That’s fine – just letting you know.'
-                : 'You moved someone else’s token.'
-            )
-          "
-        />
-
-        <p class="hint-bar">
-          Drag a token to move it – while you hold it, the outline shows
-          <span class="legend mine">yours</span> or
-          <span class="legend others">someone else's</span> · drag empty space to pan · scroll to
-          zoom
-        </p>
-
-        @if (toast(); as message) {
-          <div class="toast" role="status">{{ message }}</div>
-        }
-      </div>
-    } @else {
-      <main class="center">
-        <form class="card join" (submit)="$event.preventDefault(); join()">
-          <h1>Join the table</h1>
-          <p class="hint">
-            Room <strong>{{ roomId() }}</strong>
-          </p>
-
-          <label for="player-name">Your name</label>
-          <input
-            id="player-name"
-            [value]="name()"
-            (input)="name.set($any($event.target).value)"
-            placeholder="e.g. Anna"
-            autocomplete="nickname"
-            maxlength="30"
-            required
-          />
-
-          <fieldset>
-            <legend>Your colour</legend>
-            <div class="swatches">
-              @for (c of colors; track c) {
-                <button
-                  type="button"
-                  class="swatch"
-                  [style.background]="c"
-                  [class.selected]="c === color()"
-                  [attr.aria-pressed]="c === color()"
-                  [attr.aria-label]="'Colour ' + c"
-                  (click)="color.set(c)"
-                ></button>
-              }
-            </div>
-          </fieldset>
-
-          <button type="submit" class="primary" [disabled]="!name().trim()">Join</button>
-        </form>
-      </main>
-    }
-  `,
+  imports: [Board, RouterLink, TokenPanel, GmDialog, Icon],
+  templateUrl: './room-page.html',
   styleUrl: './room-page.scss',
 })
 export class RoomPage implements OnDestroy {
@@ -144,14 +47,46 @@ export class RoomPage implements OnDestroy {
   readonly roomId = input.required<string>();
 
   private readonly identities = inject(IdentityService);
+  private readonly api = inject(ApiService);
   private readonly router = inject(Router);
 
   readonly colors = PLAYER_COLORS;
+  readonly penColors = PEN_COLORS;
+  readonly penWidths = [
+    { label: 'Thin', value: PEN_WIDTHS.thin },
+    { label: 'Medium', value: PEN_WIDTHS.medium },
+    { label: 'Thick', value: PEN_WIDTHS.thick },
+  ];
+  readonly tools: { id: Tool; label: string; title: string }[] = [
+    { id: 'move', label: 'Move', title: 'Move tokens and the map' },
+    { id: 'draw', label: 'Draw', title: 'Draw on the map like with a marker' },
+    { id: 'erase', label: 'Erase', title: 'Erase lines by swiping over them' },
+  ];
+  readonly toolHints = TOOL_HINTS;
+
   readonly validRoom = computed(() => isValidRoomId(this.roomId()));
   readonly connection = signal<RoomConnection | undefined>(undefined);
   readonly name = signal(this.identities.lastName());
   readonly color = signal<string>(PLAYER_COLORS[0]);
-  readonly toast = signal<string | undefined>(undefined);
+
+  readonly tool = signal<Tool>('move');
+  readonly penColor = signal(PEN_COLORS[0]!);
+  readonly penWidth = signal<number>(PEN_WIDTHS.medium);
+
+  readonly selectedTokenId = signal<string | undefined>(undefined);
+  readonly addingToken = signal(false);
+  readonly selectedToken = computed(() => {
+    const id = this.selectedTokenId();
+    return id
+      ? this.connection()
+          ?.tokens()
+          .find((t) => t.id === id)
+      : undefined;
+  });
+  readonly panelOpen = computed(() => this.addingToken() || this.selectedToken() !== undefined);
+
+  readonly gmDialogOpen = signal(false);
+  readonly toast = signal<Toast | undefined>(undefined);
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -171,8 +106,48 @@ export class RoomPage implements OnDestroy {
     this.connect(this.roomId(), identity);
   }
 
-  addToken(conn: RoomConnection): void {
-    conn.addOwnToken();
+  selectTool(tool: Tool): void {
+    this.tool.set(tool);
+    if (tool !== 'move') this.closePanel();
+  }
+
+  openNewToken(): void {
+    this.tool.set('move');
+    this.selectedTokenId.set(undefined);
+    this.addingToken.set(true);
+  }
+
+  onTokenSelected(id: string | undefined): void {
+    this.addingToken.set(false);
+    this.selectedTokenId.set(id);
+  }
+
+  closePanel(): void {
+    this.addingToken.set(false);
+    this.selectedTokenId.set(undefined);
+  }
+
+  onTokenDeleted(conn: RoomConnection, token: Token): void {
+    this.showToast({
+      message: `Token${token.name ? ' “' + token.name + '”' : ''} deleted.`,
+      action: { label: 'Undo', run: () => conn.undo() },
+    });
+  }
+
+  clearDrawings(conn: RoomConnection): void {
+    if (conn.strokes().length === 0) return;
+    conn.clearStrokes();
+    this.showToast({
+      message: 'All drawings cleared.',
+      action: { label: 'Undo', run: () => conn.undo() },
+    });
+  }
+
+  onGmChanged(conn: RoomConnection, isGm: boolean): void {
+    conn.setGm(isGm);
+    this.showToast({
+      message: isGm ? 'You are now the GM in this room.' : 'You are no longer the GM.',
+    });
   }
 
   statusLabel(conn: RoomConnection): string {
@@ -192,10 +167,23 @@ export class RoomPage implements OnDestroy {
       : 'Connection lost. Keep going – your changes are sent as soon as we are back.';
   }
 
-  showToast(message: string): void {
-    this.toast.set(message);
+  showToast(toast: Toast): void {
+    this.toast.set(toast);
     clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => this.toast.set(undefined), 4000);
+    this.toastTimer = setTimeout(() => this.toast.set(undefined), toast.action ? 6000 : 4000);
+  }
+
+  runToastAction(): void {
+    this.toast()?.action?.run();
+    this.toast.set(undefined);
+  }
+
+  movedOthersToken(ownerName: string | undefined): void {
+    this.showToast({
+      message: ownerName
+        ? `You moved ${ownerName}’s token. That’s fine – just letting you know.`
+        : 'You moved someone else’s token.',
+    });
   }
 
   leave(): void {
@@ -203,10 +191,27 @@ export class RoomPage implements OnDestroy {
     void this.router.navigate(['/']);
   }
 
+  /** Ctrl/Cmd+Z = undo, Ctrl/Cmd+Shift+Z or Ctrl+Y = redo (not while typing). */
+  @HostListener('window:keydown', ['$event'])
+  onKeydown(event: KeyboardEvent): void {
+    const conn = this.connection();
+    const target = event.target as HTMLElement | null;
+    if (!conn || target?.closest('input, textarea, select')) return;
+    if (!(event.ctrlKey || event.metaKey)) return;
+    const key = event.key.toLowerCase();
+    if (key === 'z' && !event.shiftKey) {
+      event.preventDefault();
+      conn.undo();
+    } else if ((key === 'z' && event.shiftKey) || key === 'y') {
+      event.preventDefault();
+      conn.redo();
+    }
+  }
+
   private connect(roomId: string, identity: PlayerIdentity): void {
     this.identities.touchRoom(roomId);
     this.connection()?.destroy();
-    this.connection.set(new RoomConnection(roomId, identity));
+    this.connection.set(new RoomConnection(roomId, identity, this.api.isRememberedGm(roomId)));
   }
 
   ngOnDestroy(): void {

@@ -4,6 +4,7 @@ import {
   YJS_PATH,
   type PlayerIdentity,
   type PresenceState,
+  type Stroke,
   type Token,
 } from '@battlemap/shared';
 import { WebsocketProvider } from 'y-websocket';
@@ -17,25 +18,44 @@ export interface Peer extends PresenceState {
   isMe: boolean;
 }
 
+/** Board size in squares (spike values; scenes get their own grid settings in T1.7). */
+export const GRID = { cols: 24, rows: 16 } as const;
+
 /**
  * One live connection to a room: the shared Yjs document, the WebSocket provider and
  * Angular signals derived from both. Reconnects are handled by y-websocket (exponential
  * backoff); we additionally reconnect immediately when the tab becomes visible or the
  * device comes back online, which matters on phones.
+ *
+ * All local edits go through `doc.transact` without an origin, so the UndoManager tracks
+ * them; remote changes (origin = provider) are never undone by someone else's undo.
  */
 export class RoomConnection {
   readonly doc = new Y.Doc();
   readonly tokensMap = this.doc.getMap<Token>(DOC_KEYS.tokens);
+  readonly strokesMap = this.doc.getMap<Stroke>(DOC_KEYS.strokes);
+  readonly playersMap = this.doc.getMap<PlayerIdentity>(DOC_KEYS.players);
   private readonly provider: WebsocketProvider;
+  private readonly undoManager: Y.UndoManager;
 
   readonly status = signal<ConnectionStatus>('connecting');
   /** True once the initial state has arrived from the server. */
   readonly synced = signal(false);
   readonly tokens = signal<Token[]>([]);
+  readonly strokes = signal<Stroke[]>([]);
+  readonly players = signal<PlayerIdentity[]>([]);
   readonly peers = signal<Peer[]>([]);
+  readonly isGm = signal(false);
+  readonly canUndo = signal(false);
+  readonly canRedo = signal(false);
+
   readonly onlinePlayers = computed(() => {
     const seen = new Map<string, Peer>();
-    for (const peer of this.peers()) seen.set(peer.user.id, peer);
+    for (const peer of this.peers()) {
+      const existing = seen.get(peer.user.id);
+      // Same player on two devices: show as GM if either device is logged in as GM.
+      seen.set(peer.user.id, existing?.isGm ? existing : peer);
+    }
     return [...seen.values()];
   });
 
@@ -44,23 +64,39 @@ export class RoomConnection {
   constructor(
     readonly roomId: string,
     readonly me: PlayerIdentity,
+    gm: boolean,
   ) {
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     this.provider = new WebsocketProvider(
       `${protocol}//${location.host}${YJS_PATH}`,
       roomId,
       this.doc,
-      {
-        maxBackoffTime: 5000,
-      },
+      { maxBackoffTime: 5000 },
     );
 
     this.provider.on('status', ({ status }) => this.status.set(status));
-    this.provider.on('sync', (isSynced) => this.synced.set(isSynced));
+    this.provider.on('sync', (isSynced) => {
+      this.synced.set(isSynced);
+      // Register (or update) ourselves in the room's player list once we have the room state.
+      if (isSynced) this.registerPlayer();
+    });
 
-    const updateTokens = () => this.tokens.set([...this.tokensMap.values()]);
-    this.tokensMap.observe(updateTokens);
-    updateTokens();
+    this.observeMap(this.tokensMap, (values) => this.tokens.set(values));
+    this.observeMap(this.strokesMap, (values) =>
+      this.strokes.set(values.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))),
+    );
+    this.observeMap(this.playersMap, (values) => this.players.set(values));
+
+    this.undoManager = new Y.UndoManager([this.tokensMap, this.strokesMap], {
+      captureTimeout: 400,
+    });
+    const updateUndoState = () => {
+      this.canUndo.set(this.undoManager.undoStack.length > 0);
+      this.canRedo.set(this.undoManager.redoStack.length > 0);
+    };
+    for (const event of ['stack-item-added', 'stack-item-popped', 'stack-cleared'] as const) {
+      this.undoManager.on(event, updateUndoState);
+    }
 
     const awareness = this.provider.awareness;
     const updatePeers = () => {
@@ -79,6 +115,7 @@ export class RoomConnection {
     };
     awareness.on('change', updatePeers);
     awareness.setLocalStateField('user', me);
+    this.setGm(gm);
     updatePeers();
 
     const reconnectNow = () => {
@@ -95,65 +132,131 @@ export class RoomConnection {
     });
   }
 
+  private observeMap<T>(map: Y.Map<T>, set: (values: T[]) => void): void {
+    const update = () => set([...map.values()]);
+    map.observe(update);
+    update();
+  }
+
+  private registerPlayer(): void {
+    const known = this.playersMap.get(this.me.id);
+    if (!known || known.name !== this.me.name || known.color !== this.me.color) {
+      // Not part of undo history: use an origin the UndoManager doesn't track.
+      this.doc.transact(() => this.playersMap.set(this.me.id, this.me), 'system');
+    }
+  }
+
+  setGm(isGm: boolean): void {
+    this.isGm.set(isGm);
+    this.provider.awareness.setLocalStateField('isGm', isGm);
+  }
+
+  /* ---------- presence ---------- */
+
   /** Live drag position, shown to others while the mouse/finger is still down. */
   setDrag(drag: PresenceState['drag']): void {
     this.provider.awareness.setLocalStateField('drag', drag ?? null);
   }
 
-  upsertToken(token: Token): void {
-    this.tokensMap.set(token.id, token);
+  /** Line being drawn right now, shown to others before it is committed. */
+  setDrawing(drawing: PresenceState['drawing']): void {
+    this.provider.awareness.setLocalStateField('drawing', drawing ?? null);
+  }
+
+  /* ---------- undo ---------- */
+
+  undo(): void {
+    this.undoManager.undo();
+  }
+
+  redo(): void {
+    this.undoManager.redo();
+  }
+
+  /* ---------- tokens ---------- */
+
+  canEdit(token: Token): boolean {
+    return this.isGm() || token.ownerId === this.me.id;
   }
 
   moveToken(id: string, col: number, row: number): void {
     const token = this.tokensMap.get(id);
     if (token && (token.col !== col || token.row !== row)) {
-      this.tokensMap.set(id, { ...token, col, row });
+      this.doc.transact(() => this.tokensMap.set(id, { ...token, col, row }));
     }
   }
 
-  addOwnToken(): Token {
-    const { col, row } = this.firstFreeCell();
-    const token: Token = {
-      id: randomId(),
-      col,
-      row,
-      size: 1,
-      label: initials(this.me.name),
-      color: this.me.color,
-      ownerId: this.me.id,
-      name: this.me.name,
-      showNamePlate: true,
-    };
-    this.upsertToken(token);
+  /** Creates a token on the first free square that fits it. */
+  createToken(draft: Omit<Token, 'id' | 'col' | 'row'>): Token {
+    const token: Token = { ...draft, id: randomId(), ...this.firstFreeCell(draft.size) };
+    this.doc.transact(() => this.tokensMap.set(token.id, token));
     return token;
   }
 
-  /** Top-left-most square not covered by any token (row by row). */
-  private firstFreeCell(maxCols = 24, maxRows = 16): { col: number; row: number } {
+  updateToken(id: string, changes: Partial<Omit<Token, 'id'>>): void {
+    const token = this.tokensMap.get(id);
+    if (!token) return;
+    const next: Token = { ...token, ...changes };
+    // Keep it on the board when it grows.
+    next.col = Math.min(next.col, GRID.cols - next.size);
+    next.row = Math.min(next.row, GRID.rows - next.size);
+    for (const key of Object.keys(next) as (keyof Token)[]) {
+      if (next[key] === undefined) delete next[key];
+    }
+    this.doc.transact(() => this.tokensMap.set(id, next));
+  }
+
+  deleteToken(id: string): void {
+    this.doc.transact(() => this.tokensMap.delete(id));
+  }
+
+  /** Top-left-most position where a token of this size fits without overlapping (row by row). */
+  private firstFreeCell(size = 1): { col: number; row: number } {
     const occupied = new Set<string>();
     for (const t of this.tokens()) {
       for (let c = t.col; c < t.col + t.size; c++) {
         for (let r = t.row; r < t.row + t.size; r++) occupied.add(`${c}:${r}`);
       }
     }
-    for (let row = 0; row < maxRows; row++) {
-      for (let col = 0; col < maxCols; col++) {
-        if (!occupied.has(`${col}:${row}`)) return { col, row };
+    const fits = (col: number, row: number) => {
+      for (let c = col; c < col + size; c++) {
+        for (let r = row; r < row + size; r++) if (occupied.has(`${c}:${r}`)) return false;
+      }
+      return true;
+    };
+    for (let row = 0; row <= GRID.rows - size; row++) {
+      for (let col = 0; col <= GRID.cols - size; col++) {
+        if (fits(col, row)) return { col, row };
       }
     }
     return { col: 0, row: 0 };
   }
 
-  ownerName(ownerId: string | undefined): string | undefined {
-    if (!ownerId) return undefined;
-    return (
-      this.onlinePlayers().find((p) => p.user.id === ownerId)?.user.name ??
-      this.tokens().find((t) => t.ownerId === ownerId && t.name)?.name
-    );
+  playerName(playerId: string | undefined): string | undefined {
+    if (!playerId) return undefined;
+    return this.playersMap.get(playerId)?.name;
+  }
+
+  /* ---------- drawing ---------- */
+
+  addStroke(stroke: Omit<Stroke, 'id' | 'authorId' | 'createdAt'>): void {
+    const full: Stroke = { ...stroke, id: randomId(), authorId: this.me.id, createdAt: Date.now() };
+    this.doc.transact(() => this.strokesMap.set(full.id, full));
+  }
+
+  deleteStrokes(ids: string[]): void {
+    if (ids.length === 0) return;
+    this.doc.transact(() => ids.forEach((id) => this.strokesMap.delete(id)));
+  }
+
+  /** GM: wipe the whole board (undoable). */
+  clearStrokes(): void {
+    this.deleteStrokes([...this.strokesMap.keys()]);
   }
 
   destroy(): void {
     this.cleanups.forEach((fn) => fn());
+    this.undoManager.destroy();
     this.provider.destroy();
     this.doc.destroy();
   }

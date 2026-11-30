@@ -36,6 +36,9 @@ jobs:
       - name: Sync smoke test against the release bundle
         run: SERVER_ENTRY=release/server/main.mjs CLIENT_DIR=release/client node scripts/sync-smoke-test.mjs
 
+      - name: Group test (GM + 6 players) and API test against the release bundle
+        run: SERVER_ENTRY=release/server/main.mjs CLIENT_DIR=release/client node scripts/group-test.mjs
+
       - name: Publish release to the deploy branch
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: release

@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto auto 1fr auto;
 }
 
 .toolbar {
@@ -66,8 +66,98 @@
   }
 }
 
-.board {
+.tools {
+  gap: 0.5rem;
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+  border-top: 1px solid #ece8e0;
+  box-shadow: none;
+}
+
+.stage-area {
+  position: relative;
   min-height: 0;
+}
+
+.board {
+  position: absolute;
+  inset: 0;
+}
+
+.segmented,
+.group {
+  display: flex;
+  gap: 0;
+
+  button {
+    border-radius: 0;
+
+    &:first-child {
+      border-radius: 8px 0 0 8px;
+    }
+
+    &:last-child {
+      border-radius: 0 8px 8px 0;
+    }
+
+    & + button {
+      margin-left: -1px;
+    }
+
+    &.selected {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      position: relative;
+    }
+  }
+}
+
+.pen-colors {
+  display: flex;
+  gap: 0.3rem;
+
+  .swatch {
+    width: 2rem;
+    height: 2rem;
+    min-height: 0;
+  }
+}
+
+.width-dot {
+  display: inline-block;
+  border-radius: 50%;
+  vertical-align: middle;
+  margin-right: 0.15rem;
+}
+
+.gm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #8a5a00;
+  background: #fff1d6;
+  border-radius: 999px;
+  padding: 0 0.4rem;
+}
+
+button.gm-active {
+  background: #fff1d6;
+  border-color: #e0b04a;
+  color: #6b4500;
+  font-weight: 600;
+}
+
+.toast-action {
+  margin-left: 0.75rem;
+  min-height: 0;
+  padding: 0.2rem 0.7rem;
+  background: transparent;
+  color: #9cc2ff;
+  border-color: #9cc2ff;
+  font-weight: 600;
 }
 
 .hint-bar {
@@ -82,6 +172,9 @@
   position: fixed;
   left: 50%;
   bottom: 3rem;
+  z-index: 10;
+  display: flex;
+  align-items: center;
   transform: translateX(-50%);
   max-width: calc(100% - 2rem);
   background: #333;
@@ -170,5 +263,36 @@
   &.others::before {
     border-color: #d32f2f;
     border-style: dashed;
+  }
+}
+
+/* Phones: icon-only buttons where the icon is clear (tooltips and aria-labels remain). */
+@media (max-width: 640px) {
+  .toolbar {
+    gap: 0.4rem;
+    padding: 0.35rem 0.5rem;
+  }
+
+  .btn-label,
+  .wide-only {
+    display: none;
+  }
+
+  .room-name {
+    font-size: 0.9rem;
+  }
+
+  .players {
+    order: 10;
+    width: 100%;
+    font-size: 0.85rem;
+  }
+
+  .status {
+    font-size: 0.75rem;
+  }
+
+  .hint-bar {
+    font-size: 0.8rem;
   }
 }

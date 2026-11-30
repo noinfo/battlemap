@@ -23,7 +23,7 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 
 ## Roles
 
-- **GM**: identified by a separate **GM password**. Can do everything, including managing maps/scenes, uploading backgrounds, aligning the grid, editing the fog, adding enemies, and managing handouts.
+- **GM**: identified by a separate **GM password** (the first GM in a room sets it; see D9). Can do everything, including managing maps/scenes, uploading backgrounds, aligning the grid, editing the fog, adding enemies, and managing handouts.
 - **Player**: joins by link with a name and owns one or more tokens (character, familiar, summons…).
 - **Switching rooms:** a "Leave room" button returns to the start page, which lists the rooms joined on this device (with the name used there). Reopening one rejoins as the same player; removing it from the list doesn't delete the room.
 - Ownership is advisory only. Moving someone else's token is allowed but shows an unobtrusive warning, so players can stand in for someone who is away.
@@ -39,14 +39,14 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 1. **Background** (optional): an image uploaded by the GM. It can be moved and scaled.
 2. **Grid**: a square grid that can be moved and resized independently so it lines up with any grid already in the image.
    - Coordinates use letters on one axis and numbers on the other (e.g. `C7`).
-   - Display modes: labels along the edges only, a label in every square, or off.
+   - Implemented: labels along the edges plus a small, subtle label (e.g. `C7`) in the top-left corner of every square. Planned: a setting to choose edges only / every square / off.
 3. **GM drawing (under fog)**: the GM can draw map details that stay hidden until revealed.
 4. **Tokens**: squares that snap to the grid and come in sizes 1×1, 2×2, 3×3… Owner assignment is advisory.
    - Either an uploaded image, or a **quick token**: a coloured square with initials/short label (e.g. for enemies).
    - Optional **name plate** on any token (toggle per token).
    - **Ownership outline** (only while a token is picked up / being dragged, as a subtle hint): green = your token, red dashed = someone else's. At rest all tokens have a plain white outline. Explained in the hint bar.
 5. **Fog of war**: a solid-colour overlay. The GM sees it translucent and players see it opaque. The GM uses brush/eraser and rectangle tools for manual reveal and re-hide. There is no line-of-sight logic. **Tokens (and their name plates) under the fog are hidden from players.**
-6. **Drawing (above fog)**: everyone draws here (freehand pen, colours, eraser). The GM chooses per stroke/tool whether to draw under or above the fog; players always draw above. There is a "clear drawings" action for the GM.
+6. **Drawing (above fog)**: everyone draws here (freehand pen, 6 colours, 3 widths; the eraser removes whole lines; undo/redo for your own changes; see D11). The GM chooses per stroke/tool whether to draw under or above the fog; players always draw above. There is a "clear drawings" action for the GM.
 7. **Movement paths**: visible to all.
 8. **Pointer/ping**: temporary marks that fade out and are visible to all, with the player's name/colour.
 

@@ -56,3 +56,29 @@ same risk, and building Angular on a shared host is heavy anyway.
   its only runtime dependencies (ws, yjs, y-protocols, lib0) are plain JavaScript.
 - Uberspace keeps a shallow checkout of `deploy` and updates with `update.sh` (fetch, reset, restart, health check).
 - The release is tested in CI exactly as shipped (smoke test runs against `release/server/main.mjs`).
+
+## D9 – GM role: per-room password, advisory permissions (2026-11-30)
+
+- The first person to open "GM login" in a room chooses the GM password; afterwards anyone who knows it can log in
+  (second device, handing over the GM role). The GM status is remembered per device (localStorage).
+- The server stores only an scrypt hash (`data/rooms/<room>.gm.json`); the password never enters the shared document.
+  Claiming uses an exclusive file create, so two simultaneous claims can't both win. Wrong logins are rate-limited
+  (10 per 10 minutes per client and room).
+- Like token ownership (D1), GM rights are enforced in the UI only: the GM sees extra controls (edit/delete any token,
+  assign owners, clear drawings). A technically skilled player could bypass that – acceptable for a group of friends.
+
+## D10 – Token pictures: resized in the browser, content-addressed on the server (2026-11-30)
+
+- The browser crops the picture to a centred square and scales it to 256 px (WebP, PNG fallback) before uploading, so
+  uploads are small and phone photos work.
+- The server accepts PNG/JPEG/WebP only (detected from the file's bytes, not the client's content type), max 2 MB, and
+  stores it as `data/uploads/<room>/<sha256>.<ext>`. Identical pictures are stored once; files are served with
+  long-term caching because their content never changes.
+
+## D11 – Drawing as vector strokes; whole-line eraser; per-user undo (2026-11-30)
+
+- Each line is one `Stroke` in the Yjs document (points, colour, width, author). While drawing, the line is shared
+  live through awareness and committed when the finger/mouse is lifted.
+- The eraser removes whole lines it touches (generous hit area) instead of pixels – simple, syncs cleanly, and any
+  mistake is one Undo away.
+- Undo/redo uses `Y.UndoManager` over tokens and strokes. It only undoes your own changes, never someone else's.

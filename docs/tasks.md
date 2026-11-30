@@ -4,20 +4,20 @@ See `docs/decisions.md` for the decisions behind the stack.
 
 ## Phase 0 – Foundations
 
-- [ ] T0.1 Verify Uberspace setup on the real account (Uberspace 7): Node.js 22, subdomain battlemap.noinfo.de, storage quota (WebSocket check happens in T0.4d)
+- [x] T0.1 Verify Uberspace setup on the real account (Uberspace 7): Node.js 22, subdomain battlemap.noinfo.de, storage quota (WebSocket check happens in T0.4d)
 - [x] T0.2 Choose the stack: Angular + Node/TS monorepo, Yjs + y-websocket, Konva (D2–D5)
 - [ ] T0.3 Data model as Yjs document structure: Room, Scene, Background, Grid, Token (image | quick; optional name plate), Stroke (layer: under/above fog), FogMask, Path, InitiativeEntry, Handout; plus awareness state (presence, pings, live drags). Decide server persistence for Yjs docs and storage for uploaded images.
 - [x] T0.4a Project scaffold: npm workspaces (`packages/shared`, `apps/server`, `apps/client`), strict TS, Prettier
 - [x] T0.4b Deployment for Uberspace: CI builds a self-contained release to the `deploy` branch; supervisord service + `update.sh` (`docs/deploy-uberspace.md`, D8)
-- [ ] T0.4d First deployment to https://battlemap.noinfo.de; check WebSocket through the Uberspace proxy and idle behaviour
+- [x] T0.4d First deployment to https://battlemap.noinfo.de; check WebSocket through the Uberspace proxy and idle behaviour
 - [x] T0.4c CI: build, format check, unit tests, sync smoke test against the release bundle
 - [ ] T0.4e Linting (ESLint/oxlint)
-- [ ] T0.5 UX baseline: tooltip/hint component, icon + label toolbar pattern, undo via Y.UndoManager, connection status indicator
+- [x] T0.5 UX baseline: icon + label buttons with tooltips (icon-only on phones), per-tool hint bar, undo/redo via Y.UndoManager (own changes only), connection status, toasts with Undo
 - [x] T0.6 Spike: Yjs + Konva prototype – grid with coordinates, quick tokens with name plates, live drag via awareness, ownership toast, presence list, connection status, rejoin from localStorage, file persistence (verified by `scripts/sync-smoke-test.mjs` and a two-browser test)
 
 ## Phase 1 – Shared board (MVP core)
 
-- [ ] T1.1 Rooms: create room, player link, separate GM password; players join with name and colour
+- [x] T1.1 Rooms: create room, player link, GM password (first GM sets it, others log in; remembered per device); players join with name and colour
 - [x] T1.1a Leave room button; recent rooms on the start page (rejoin as same player, remove from list)
 - [ ] T1.2 Real-time sync + robust rejoin (identity in localStorage, auto-reconnect, resync)
 - [ ] T1.3 Server-side persistence of rooms and scenes
@@ -25,15 +25,16 @@ See `docs/decisions.md` for the decisions behind the stack.
 - [ ] T1.5 Pan & zoom
 - [ ] T1.6 Background upload; move and scale
 - [ ] T1.7 Grid layer: size, offset, colour; alignment mode to match the image grid
-- [ ] T1.8 Grid coordinates (letters × numbers); modes: edges / every square / off
-- [ ] T1.9 Tokens: image tokens and quick tokens (colour + initials), sizes, snap to grid, owner, delete
-- [ ] T1.10 Optional name plates on tokens
-- [ ] T1.11 Token moving with ownership warning (non-blocking)
+- [x] T1.8a Grid coordinates on the edges + subtle label in every square
+- [ ] T1.8b Coordinate display modes (edges / every square / off) as a setting
+- [x] T1.9 Tokens: token panel to add/edit/delete; picture upload or initials, colour, sizes 1×1–4×4, snap to grid; several per player; GM assigns owners (or none for enemies)
+- [x] T1.10 Optional name plates on tokens
+- [x] T1.11 Token moving with ownership warning (non-blocking) + ownership outline while held
 - [ ] T1.12 Ping/pointer with fade-out (awareness)
 
 ## Phase 2 – Table tools
 
-- [ ] T2.1 Freehand drawing for all: colours, widths, eraser, GM "clear"
+- [x] T2.1 Freehand drawing for all: 6 colours, 3 widths, stroke eraser, live preview while drawing, GM "Clear drawings" (undoable)
 - [ ] T2.2 GM drawing layer choice (under / above fog)
 - [ ] T2.3 Initiative tracker: list, reorder, current turn, next; editable by everyone
 - [ ] T2.4 Movement paths: capture squares while dragging, render for all, clear on next turn (fallback: next move / manual)
@@ -56,5 +57,6 @@ See `docs/decisions.md` for the decisions behind the stack.
 
 ## Phase 5 – Reality check
 
+- [x] T4.5 Group test: GM + 6 players acting concurrently incl. dropout/rejoin (`npm run test:group`, in CI) + 6 real browsers
 - [ ] T5.1 Test session with the group (including the iPad + phone setup and the GM screen share to BBB)
 - [ ] T5.2 Collect feedback, re-prioritise

@@ -1,8 +1,10 @@
 /**
- * Shared document model. This is the spike version (T0.6); the full model follows in T0.3.
+ * Shared document model.
  *
  * Yjs document layout:
- *   doc.getMap('tokens')  → id → Token (plain JSON values, replaced as a whole on change)
+ *   doc.getMap('tokens')   → id → Token          (plain JSON values, replaced as a whole on change)
+ *   doc.getMap('strokes')  → id → Stroke
+ *   doc.getMap('players')  → player id → PlayerIdentity (everyone who ever joined; for names/owners)
  *
  * Awareness state (ephemeral, per connected client) → PresenceState
  */
@@ -12,6 +14,8 @@ export const YJS_PATH = '/yjs';
 
 export const DOC_KEYS = {
   tokens: 'tokens',
+  strokes: 'strokes',
+  players: 'players',
 } as const;
 
 export interface PlayerIdentity {
@@ -22,6 +26,8 @@ export interface PlayerIdentity {
   color: string;
 }
 
+export const TOKEN_SIZES = [1, 2, 3, 4] as const;
+
 export interface Token {
   id: string;
   /** Top-left cell. */
@@ -29,20 +35,39 @@ export interface Token {
   row: number;
   /** Size in squares (1 = 1×1). */
   size: number;
-  /** Quick token: short label shown on a coloured square. */
+  /** Short label (initials) shown when there is no image. */
   label: string;
+  /** Background colour (also behind transparent images). */
   color: string;
-  /** Advisory owner (PlayerIdentity.id); undefined = GM/unowned. */
+  /** Uploaded picture (URL path, e.g. /uploads/<room>/<hash>.webp). */
+  image?: string;
+  /** Advisory owner (PlayerIdentity.id); undefined = GM/unowned (e.g. enemies). */
   ownerId?: string;
   /** Optional name plate. */
   name?: string;
   showNamePlate?: boolean;
 }
 
+/** A freehand line, like a wet-erase marker. Points are board pixels: [x0, y0, x1, y1, …]. */
+export interface Stroke {
+  id: string;
+  points: number[];
+  color: string;
+  width: number;
+  authorId: string;
+  createdAt: number;
+}
+
+export const PEN_COLORS = ['#222222', '#d32f2f', '#1e63c4', '#1f9d3a', '#e08a00', '#7b3fb0'];
+export const PEN_WIDTHS = { thin: 3, medium: 6, thick: 14 } as const;
+
 export interface PresenceState {
   user: PlayerIdentity;
+  isGm?: boolean;
   /** Token currently being dragged by this user, with its live pixel position on the board. */
   drag?: { tokenId: string; x: number; y: number } | null;
+  /** Line currently being drawn (not yet committed to the document). */
+  drawing?: { color: string; width: number; points: number[] } | null;
 }
 
 /** Room ids are used in URLs and file names: keep them simple. */
@@ -51,3 +76,30 @@ export const ROOM_ID_PATTERN = /^[a-z0-9-]{3,64}$/;
 export function isValidRoomId(id: string): boolean {
   return ROOM_ID_PATTERN.test(id);
 }
+
+/* ---------- HTTP API ---------- */
+
+export const API_PATH = '/api';
+export const UPLOADS_PATH = '/uploads';
+
+export const GM_PASSWORD_MIN_LENGTH = 4;
+
+export interface GmStatusResponse {
+  hasPassword: boolean;
+}
+
+export interface GmRequest {
+  /** "claim": set the password for a room that has none yet; "login": check it. */
+  action: 'claim' | 'login';
+  password: string;
+}
+
+export type GmErrorCode = 'wrong-password' | 'already-set' | 'too-short' | 'too-many-attempts';
+
+export interface ImageUploadResponse {
+  url: string;
+}
+
+/** Token pictures are cropped/resized in the browser before upload. */
+export const TOKEN_IMAGE_SIZE = 256;
+export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;

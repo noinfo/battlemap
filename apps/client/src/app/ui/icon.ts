@@ -1,0 +1,44 @@
+import { Component, computed, input } from '@angular/core';
+
+/** Simple line icons (24×24, stroke-based) used next to button labels. */
+const PATHS = {
+  move: 'M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3',
+  draw: 'M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4zM14 7l3 3',
+  erase:
+    'M7 21h12M5 15l8-8a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3l-7 7H9l-4-4a1.4 1.4 0 0 1 0-1z M10 10l5 5',
+  undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+  plus: 'M12 5v14M5 12h14',
+  leave: 'M15 18l-6-6 6-6',
+  crown: 'M3 8l4 4 5-7 5 7 4-4-2 11H5L3 8z',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+@Component({
+  selector: 'app-icon',
+  template: `<svg
+    viewBox="0 0 24 24"
+    width="18"
+    height="18"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path [attr.d]="path()" />
+  </svg>`,
+  styles: `
+    :host {
+      display: inline-flex;
+      vertical-align: -0.2em;
+    }
+  `,
+})
+export class Icon {
+  readonly name = input.required<IconName>();
+  readonly path = computed(() => PATHS[this.name()]);
+}

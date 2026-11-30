@@ -17,7 +17,8 @@
     "test": "npm run build -w @battlemap/shared && npm test -w @battlemap/shared",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:sync": "node scripts/sync-smoke-test.mjs"
+    "test:sync": "node scripts/sync-smoke-test.mjs",
+    "test:group": "node scripts/group-test.mjs"
   },
   "devDependencies": {
     "prettier": "^3.8.1",

@@ -1,0 +1,168 @@
+import fs from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import {
+  API_PATH,
+  GM_PASSWORD_MIN_LENGTH,
+  isValidRoomId,
+  MAX_UPLOAD_BYTES,
+  UPLOADS_PATH,
+  type GmErrorCode,
+  type GmRequest,
+  type GmStatusResponse,
+  type ImageUploadResponse,
+} from '@battlemap/shared';
+import { AttemptLimiter, GmStore } from './gm-store.js';
+import { IMAGE_MIME, sniffImageType, UploadStore } from './upload-store.js';
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(code);
+  }
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+  });
+  res.end(JSON.stringify(body));
+}
+
+async function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
+  const declared = Number(req.headers['content-length'] ?? 0);
+  if (declared > limit) throw new HttpError(413, 'too-large');
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > limit) throw new HttpError(413, 'too-large');
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks);
+}
+
+function clientKey(req: IncomingMessage): string {
+  // Behind the Uberspace nginx proxy the real client address is in X-Forwarded-For.
+  const forwarded = req.headers['x-forwarded-for'];
+  const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim();
+  return first || req.socket.remoteAddress || 'unknown';
+}
+
+/**
+ * HTTP API:
+ *   GET  /api/rooms/<room>/gm        → { hasPassword }
+ *   POST /api/rooms/<room>/gm        { action: 'claim' | 'login', password } → { ok: true } | { error }
+ *   POST /api/rooms/<room>/images    raw image body (png/jpeg/webp) → { url }
+ *   GET  /uploads/<room>/<file>      uploaded image
+ * Returns false if the request is not for the API.
+ */
+export function createApiHandler(dataDir: string) {
+  const gm = new GmStore(dataDir);
+  const uploads = new UploadStore(dataDir);
+  const limiter = new AttemptLimiter();
+
+  async function handleGm(req: IncomingMessage, res: ServerResponse, roomId: string) {
+    if (req.method === 'GET') {
+      const body: GmStatusResponse = { hasPassword: await gm.hasPassword(roomId) };
+      sendJson(res, 200, body);
+      return;
+    }
+    if (req.method !== 'POST') throw new HttpError(405, 'method-not-allowed');
+
+    let request: Partial<GmRequest>;
+    try {
+      request = JSON.parse((await readBody(req, 4096)).toString('utf8')) as Partial<GmRequest>;
+    } catch (err) {
+      if (err instanceof HttpError) throw err;
+      throw new HttpError(400, 'bad-request');
+    }
+    const password = typeof request.password === 'string' ? request.password : '';
+    const fail = (status: number, error: GmErrorCode) => sendJson(res, status, { error });
+
+    if (request.action === 'claim') {
+      if (password.length < GM_PASSWORD_MIN_LENGTH) return fail(400, 'too-short');
+      return (await gm.claim(roomId, password))
+        ? sendJson(res, 200, { ok: true })
+        : fail(409, 'already-set');
+    }
+    if (request.action === 'login') {
+      const key = `${clientKey(req)}|${roomId}`;
+      if (limiter.isBlocked(key)) return fail(429, 'too-many-attempts');
+      if (await gm.verify(roomId, password)) return sendJson(res, 200, { ok: true });
+      limiter.recordFailure(key);
+      return fail(401, 'wrong-password');
+    }
+    throw new HttpError(400, 'bad-request');
+  }
+
+  async function handleImageUpload(req: IncomingMessage, res: ServerResponse, roomId: string) {
+    if (req.method !== 'POST') throw new HttpError(405, 'method-not-allowed');
+    const data = await readBody(req, MAX_UPLOAD_BYTES);
+    const type = sniffImageType(data);
+    if (!type) throw new HttpError(415, 'unsupported-image');
+    const name = await uploads.save(roomId, data, type);
+    const body: ImageUploadResponse = { url: `${UPLOADS_PATH}/${roomId}/${name}` };
+    sendJson(res, 201, body);
+  }
+
+  function serveUpload(
+    req: IncomingMessage,
+    res: ServerResponse,
+    roomId: string,
+    fileName: string,
+  ) {
+    if (req.method !== 'GET' && req.method !== 'HEAD')
+      throw new HttpError(405, 'method-not-allowed');
+    const resolved = uploads.resolve(roomId, fileName);
+    if (!resolved || !fs.existsSync(resolved.file)) throw new HttpError(404, 'not-found');
+    res.writeHead(200, {
+      'content-type': IMAGE_MIME[resolved.type],
+      // Content-addressed file names never change content.
+      'cache-control': 'public, max-age=31536000, immutable',
+      'x-content-type-options': 'nosniff',
+    });
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    fs.createReadStream(resolved.file).pipe(res);
+  }
+
+  return async (req: IncomingMessage, res: ServerResponse): Promise<boolean> => {
+    const { pathname } = new URL(req.url ?? '/', 'http://localhost');
+    const parts = pathname.split('/').filter(Boolean);
+    try {
+      if (pathname.startsWith(`${API_PATH}/`)) {
+        // /api/rooms/<room>/<resource>
+        const [, rooms, roomId, resource] = parts;
+        if (rooms !== 'rooms' || !roomId || !isValidRoomId(roomId) || parts.length !== 4) {
+          throw new HttpError(404, 'not-found');
+        }
+        if (resource === 'gm') await handleGm(req, res, roomId);
+        else if (resource === 'images') await handleImageUpload(req, res, roomId);
+        else throw new HttpError(404, 'not-found');
+        return true;
+      }
+      if (pathname.startsWith(`${UPLOADS_PATH}/`)) {
+        const [, roomId, fileName] = parts;
+        if (!roomId || !fileName || !isValidRoomId(roomId) || parts.length !== 3) {
+          throw new HttpError(404, 'not-found');
+        }
+        serveUpload(req, res, roomId, fileName);
+        return true;
+      }
+      return false;
+    } catch (err) {
+      if (err instanceof HttpError) {
+        if (!res.headersSent) sendJson(res, err.status, { error: err.code });
+      } else {
+        console.error('API error', err);
+        if (!res.headersSent) sendJson(res, 500, { error: 'internal' });
+      }
+      return true;
+    }
+  };
+}

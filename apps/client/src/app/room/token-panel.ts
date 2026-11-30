@@ -1,0 +1,256 @@
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { TOKEN_SIZES, type Token } from '@battlemap/shared';
+import { ApiService } from '../core/api';
+import { PLAYER_COLORS } from '../core/identity.service';
+import { initials, type RoomConnection } from '../core/room-connection';
+
+const NOBODY = '';
+
+/**
+ * Side panel (bottom sheet on phones) to add a token or edit/delete the selected one.
+ * Players edit their own tokens; the GM edits all and can assign owners.
+ */
+@Component({
+  selector: 'app-token-panel',
+  template: `
+    <aside class="panel" [attr.aria-label]="isNew() ? 'Add a token' : 'Token'">
+      <header>
+        <h2>{{ isNew() ? 'Add a token' : readOnly() ? 'Token' : 'Edit token' }}</h2>
+        <button
+          type="button"
+          class="close"
+          (click)="closed.emit()"
+          title="Close"
+          aria-label="Close"
+        >
+          ✕
+        </button>
+      </header>
+
+      @if (readOnly()) {
+        <p class="hint">
+          This is <strong>{{ ownerName() ?? 'the GM' }}</strong>’s token{{
+            token()?.name ? ' “' + token()?.name + '”' : ''
+          }}. Only {{ ownerName() ?? 'the GM' }} or the GM can change it – but you can still move it
+          on the map.
+        </p>
+      } @else {
+        <form (submit)="$event.preventDefault(); save()">
+          <div class="preview" [style.background]="color()">
+            @if (image(); as src) {
+              <img [src]="src" alt="" />
+            } @else {
+              <span>{{ label() || '?' }}</span>
+            }
+          </div>
+
+          <label for="token-name">Name</label>
+          <input
+            id="token-name"
+            [value]="name()"
+            (input)="setName($any($event.target).value)"
+            placeholder="e.g. Brakka, Wolf, Goblin 2"
+            maxlength="40"
+          />
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="showNamePlate()"
+              (change)="showNamePlate.set($any($event.target).checked)"
+            />
+            Show name under the token
+          </label>
+
+          <fieldset>
+            <legend>Picture</legend>
+            <p class="hint small">A picture replaces the initials. It’s cropped to a square.</p>
+            <div class="row">
+              <label class="button file" [class.disabled]="uploading()">
+                {{ uploading() ? 'Uploading…' : image() ? 'Change picture…' : 'Choose picture…' }}
+                <input
+                  type="file"
+                  accept="image/*"
+                  [disabled]="uploading()"
+                  (change)="upload($any($event.target))"
+                />
+              </label>
+              @if (image()) {
+                <button type="button" (click)="image.set(undefined)">Remove picture</button>
+              }
+            </div>
+            @if (uploadError()) {
+              <p class="error" role="alert">{{ uploadError() }}</p>
+            }
+          </fieldset>
+
+          @if (!image()) {
+            <label for="token-label">Initials</label>
+            <input
+              id="token-label"
+              class="short"
+              [value]="label()"
+              (input)="label.set($any($event.target).value.slice(0, 3))"
+              maxlength="3"
+            />
+          }
+
+          <fieldset>
+            <legend>Colour</legend>
+            <div class="swatches">
+              @for (c of colors; track c) {
+                <button
+                  type="button"
+                  class="swatch"
+                  [style.background]="c"
+                  [class.selected]="c === color()"
+                  [attr.aria-pressed]="c === color()"
+                  [attr.aria-label]="'Colour ' + c"
+                  (click)="color.set(c)"
+                ></button>
+              }
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Size</legend>
+            <div class="segmented">
+              @for (s of sizes; track s) {
+                <button
+                  type="button"
+                  [class.selected]="s === size()"
+                  [attr.aria-pressed]="s === size()"
+                  (click)="size.set(s)"
+                  [title]="s + ' × ' + s + ' squares'"
+                >
+                  {{ s }}×{{ s }}
+                </button>
+              }
+            </div>
+          </fieldset>
+
+          @if (connection().isGm()) {
+            <label for="token-owner">Belongs to</label>
+            <select
+              id="token-owner"
+              [value]="ownerId()"
+              (change)="ownerId.set($any($event.target).value)"
+            >
+              <option [value]="nobody">Nobody (GM / enemy)</option>
+              @for (p of connection().players(); track p.id) {
+                <option [value]="p.id">{{ p.name }}</option>
+              }
+            </select>
+          }
+
+          <div class="actions">
+            <button type="submit" class="primary" [disabled]="uploading()">
+              {{ isNew() ? 'Put on the map' : 'Save changes' }}
+            </button>
+            @if (!isNew()) {
+              <button type="button" class="danger" (click)="remove()">Delete token</button>
+            }
+          </div>
+        </form>
+      }
+    </aside>
+  `,
+  styleUrl: './token-panel.scss',
+})
+export class TokenPanel {
+  readonly connection = input.required<RoomConnection>();
+  /** The token to edit; undefined = add a new one. */
+  readonly token = input<Token | undefined>(undefined);
+  readonly closed = output<void>();
+  readonly deleted = output<Token>();
+
+  private readonly api = inject(ApiService);
+  readonly colors = PLAYER_COLORS;
+  readonly sizes = TOKEN_SIZES;
+  readonly nobody = NOBODY;
+
+  readonly isNew = computed(() => this.token() === undefined);
+  readonly readOnly = computed(() => {
+    const token = this.token();
+    return token !== undefined && !this.connection().canEdit(token);
+  });
+  readonly ownerName = computed(() => this.connection().playerName(this.token()?.ownerId));
+
+  /** Reset the form only when a different token is opened, not on every remote change. */
+  private readonly formKey = computed(() => this.token()?.id ?? 'new');
+  private initial<T>(pick: (token: Token | undefined, conn: RoomConnection) => T) {
+    return linkedSignal({
+      source: this.formKey,
+      computation: () => untracked(() => pick(this.token(), this.connection())),
+    });
+  }
+
+  readonly name = this.initial((t, c) => t?.name ?? (c.isGm() ? '' : c.me.name));
+  readonly label = this.initial((t, c) => t?.label ?? (c.isGm() ? '' : initials(c.me.name)));
+  readonly color = this.initial((t, c) => t?.color ?? c.me.color);
+  readonly size = this.initial((t) => t?.size ?? 1);
+  readonly image = this.initial((t) => t?.image);
+  readonly showNamePlate = this.initial((t) => t?.showNamePlate ?? true);
+  readonly ownerId = this.initial((t, c) =>
+    t ? (t.ownerId ?? NOBODY) : c.isGm() ? NOBODY : c.me.id,
+  );
+  /** Initials follow the name until edited by hand. */
+  private readonly labelEdited = this.initial((t) => t !== undefined);
+
+  readonly uploading = signal(false);
+  readonly uploadError = signal('');
+
+  setName(value: string): void {
+    this.name.set(value);
+    if (!this.labelEdited()) this.label.set(value.trim() ? initials(value) : '');
+  }
+
+  async upload(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.uploadError.set('');
+    this.uploading.set(true);
+    try {
+      this.image.set(await this.api.uploadTokenImage(this.connection().roomId, file));
+    } catch {
+      this.uploadError.set('That picture could not be used. Try a JPG or PNG photo.');
+    } finally {
+      this.uploading.set(false);
+    }
+  }
+
+  save(): void {
+    const conn = this.connection();
+    const name = this.name().trim();
+    const fields = {
+      name: name || undefined,
+      label: (this.label().trim() || initials(name)).toUpperCase(),
+      color: this.color(),
+      size: this.size(),
+      image: this.image(),
+      showNamePlate: this.showNamePlate(),
+      ownerId: conn.isGm() ? this.ownerId() || undefined : (this.token()?.ownerId ?? conn.me.id),
+    };
+    const token = this.token();
+    if (token) conn.updateToken(token.id, fields);
+    else conn.createToken(fields);
+    this.closed.emit();
+  }
+
+  remove(): void {
+    const token = this.token();
+    if (!token) return;
+    this.connection().deleteToken(token.id);
+    this.deleted.emit(token);
+    this.closed.emit();
+  }
+}

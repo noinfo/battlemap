@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { isValidRoomId, YJS_PATH } from '@battlemap/shared';
+import { createApiHandler } from './api.js';
 import { config } from './config.js';
 import { DocStore } from './doc-store.js';
 import { RoomRegistry } from './rooms.js';
@@ -9,13 +10,16 @@ import { createStaticHandler } from './static-files.js';
 const store = new DocStore(config.dataDir);
 const rooms = new RoomRegistry(store, config);
 const serveStatic = createStaticHandler(config.clientDir);
+const handleApi = createApiHandler(config.dataDir);
 
 const server = http.createServer((req, res) => {
   if (req.url === '/healthz') {
     res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
     return;
   }
-  serveStatic(req, res);
+  void handleApi(req, res).then((handled) => {
+    if (!handled) serveStatic(req, res);
+  });
 });
 
 const wss = new WebSocketServer({ noServer: true });
