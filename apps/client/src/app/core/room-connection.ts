@@ -5,6 +5,7 @@ import {
   nextCopyName,
   DOC_KEYS,
   type GridSize,
+  type InitiativeEntry,
   YJS_PATH,
   type PlayerIdentity,
   type PresenceState,
@@ -16,6 +17,15 @@ import * as Y from 'yjs';
 import { randomId } from './ids';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
+
+/** An initiative entry as shown in the list (token data resolved). */
+export interface InitiativeRow {
+  entry: InitiativeEntry;
+  token?: Token;
+  name: string;
+  color: string;
+  image?: string;
+}
 
 export interface Peer extends PresenceState {
   clientId: number;
@@ -37,6 +47,7 @@ export class RoomConnection {
   readonly strokesMap = this.doc.getMap<Stroke>(DOC_KEYS.strokes);
   readonly playersMap = this.doc.getMap<PlayerIdentity>(DOC_KEYS.players);
   readonly settingsMap = this.doc.getMap<unknown>(DOC_KEYS.settings);
+  readonly initiativeMap = this.doc.getMap<unknown>(DOC_KEYS.initiative);
   private readonly provider: WebsocketProvider;
   private readonly undoManager: Y.UndoManager;
 
@@ -50,6 +61,42 @@ export class RoomConnection {
   readonly grid = signal<GridSize>(clampGridSize(undefined));
   readonly peers = signal<Peer[]>([]);
   readonly isGm = signal(false);
+  private readonly initiativeState = signal<{
+    entries: InitiativeEntry[];
+    currentId: string | null;
+    round: number;
+  }>({ entries: [], currentId: null, round: 0 });
+  /** Initiative order with token names/pictures; entries of deleted tokens are left out. */
+  readonly initiative = computed<InitiativeRow[]>(() => {
+    const tokens = new Map(this.tokens().map((t) => [t.id, t]));
+    return this.initiativeState().entries.flatMap((entry): InitiativeRow[] => {
+      if (entry.tokenId) {
+        const token = tokens.get(entry.tokenId);
+        if (!token) return [];
+        return [
+          { entry, token, name: token.name || token.label, color: token.color, image: token.image },
+        ];
+      }
+      return [{ entry, name: entry.label ?? '?', color: '#9e9e9e' }];
+    });
+  });
+  readonly currentTurnId = computed(() => {
+    const id = this.initiativeState().currentId;
+    return this.initiative().some((r) => r.entry.id === id) ? id : null;
+  });
+  readonly currentTurnTokenId = computed(
+    () => this.initiative().find((r) => r.entry.id === this.currentTurnId())?.entry.tokenId,
+  );
+  readonly round = computed(() => this.initiativeState().round);
+  /** Tokens on the map that are not in the initiative list yet. */
+  readonly tokensNotInInitiative = computed(() => {
+    const listed = new Set(this.initiative().map((r) => r.entry.tokenId));
+    return this.tokens()
+      .filter((t) => !listed.has(t.id))
+      .sort((a, b) =>
+        (a.name || a.label).localeCompare(b.name || b.label, undefined, { numeric: true }),
+      );
+  });
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
 
@@ -97,10 +144,25 @@ export class RoomConnection {
     };
     this.settingsMap.observe(updateGrid);
     updateGrid();
+    const updateInitiative = () => {
+      const entries = this.initiativeMap.get('entries');
+      const currentId = this.initiativeMap.get('currentId');
+      const round = this.initiativeMap.get('round');
+      this.initiativeState.set({
+        entries: Array.isArray(entries) ? (entries as InitiativeEntry[]) : [],
+        currentId: typeof currentId === 'string' ? currentId : null,
+        round: typeof round === 'number' ? round : 0,
+      });
+    };
+    this.initiativeMap.observe(updateInitiative);
+    updateInitiative();
 
-    this.undoManager = new Y.UndoManager([this.tokensMap, this.strokesMap, this.settingsMap], {
-      captureTimeout: 400,
-    });
+    this.undoManager = new Y.UndoManager(
+      [this.tokensMap, this.strokesMap, this.settingsMap, this.initiativeMap],
+      {
+        captureTimeout: 400,
+      },
+    );
     const updateUndoState = () => {
       this.canUndo.set(this.undoManager.undoStack.length > 0);
       this.canRedo.set(this.undoManager.redoStack.length > 0);
@@ -330,6 +392,92 @@ export class RoomConnection {
   playerName(playerId: string | undefined): string | undefined {
     if (!playerId) return undefined;
     return this.playersMap.get(playerId)?.name;
+  }
+
+  /* ---------- initiative ---------- */
+
+  /** Writes the list (only entries still shown), current turn and round in one step. */
+  private writeInitiative(
+    entries: InitiativeEntry[],
+    currentId: string | null = this.currentTurnId(),
+    round: number = this.round(),
+  ): void {
+    this.doc.transact(() => {
+      this.initiativeMap.set('entries', entries);
+      this.initiativeMap.set('currentId', currentId);
+      this.initiativeMap.set('round', round);
+    });
+  }
+
+  private visibleEntries(): InitiativeEntry[] {
+    return this.initiative().map((r) => r.entry);
+  }
+
+  addTokensToInitiative(tokenIds: string[]): void {
+    if (tokenIds.length === 0) return;
+    const added = tokenIds.map((tokenId) => ({ id: randomId(), tokenId }));
+    this.writeInitiative([...this.visibleEntries(), ...added]);
+  }
+
+  addAllTokensToInitiative(): void {
+    this.addTokensToInitiative(this.tokensNotInInitiative().map((t) => t.id));
+  }
+
+  addInitiativeLabel(label: string): void {
+    const text = label.trim();
+    if (!text) return;
+    this.writeInitiative([...this.visibleEntries(), { id: randomId(), label: text.slice(0, 40) }]);
+  }
+
+  moveInitiativeEntry(from: number, to: number): void {
+    const entries = [...this.visibleEntries()];
+    if (from === to || from < 0 || from >= entries.length) return;
+    const [moved] = entries.splice(from, 1);
+    entries.splice(Math.max(0, Math.min(to, entries.length)), 0, moved!);
+    this.writeInitiative(entries);
+  }
+
+  removeInitiativeEntry(id: string): void {
+    const entries = this.visibleEntries();
+    const index = entries.findIndex((e) => e.id === id);
+    if (index < 0) return;
+    const rest = entries.filter((e) => e.id !== id);
+    // Removing whoever has the turn passes it on to the next one in line.
+    let current = this.currentTurnId();
+    if (current === id) current = rest.length ? rest[index % rest.length]!.id : null;
+    this.writeInitiative(rest, current);
+  }
+
+  setCurrentTurn(id: string): void {
+    this.writeInitiative(this.visibleEntries(), id, Math.max(1, this.round()));
+  }
+
+  nextTurn(): void {
+    const entries = this.visibleEntries();
+    if (entries.length === 0) return;
+    const index = entries.findIndex((e) => e.id === this.currentTurnId());
+    if (index < 0) {
+      this.writeInitiative(entries, entries[0]!.id, Math.max(1, this.round()));
+    } else if (index === entries.length - 1) {
+      this.writeInitiative(entries, entries[0]!.id, this.round() + 1);
+    } else {
+      this.writeInitiative(entries, entries[index + 1]!.id);
+    }
+  }
+
+  previousTurn(): void {
+    const entries = this.visibleEntries();
+    if (entries.length === 0) return;
+    const index = entries.findIndex((e) => e.id === this.currentTurnId());
+    if (index <= 0) {
+      this.writeInitiative(entries, entries[entries.length - 1]!.id, Math.max(1, this.round() - 1));
+    } else {
+      this.writeInitiative(entries, entries[index - 1]!.id);
+    }
+  }
+
+  clearInitiative(): void {
+    this.writeInitiative([], null, 0);
   }
 
   /* ---------- drawing ---------- */

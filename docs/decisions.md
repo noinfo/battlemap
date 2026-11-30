@@ -82,3 +82,12 @@ same risk, and building Angular on a shared host is heavy anyway.
 - The eraser removes whole lines it touches (generous hit area) instead of pixels – simple, syncs cleanly, and any
   mistake is one Undo away.
 - Undo/redo uses `Y.UndoManager` over tokens and strokes. It only undoes your own changes, never someone else's.
+
+## D12 – Initiative stored as one list; drag & drop via Angular CDK (2026-11-30)
+
+- The initiative order is a single array of entries (token id or free text) plus the current entry and round in a
+  `Y.Map`. Every change writes the whole (small) list in one transaction: simple, easy to undo, and two people
+  reordering at the same moment just results in the last change winning – fine for a shared table.
+- Names, colours and pictures are read live from the tokens, so renaming a token updates the list; entries of deleted
+  tokens are hidden and dropped on the next change.
+- Drag & drop uses `@angular/cdk/drag-drop` (mouse and touch), with a grip handle so the list still scrolls on phones.

@@ -18,6 +18,9 @@ const PATHS = {
   ellipse: 'M12 3a9 9 0 1 0 0.01 0z',
   grid: 'M4 4h16v16H4zM4 12h16M12 4v16',
   copy: 'M8 8h12v12H8zM4 16V4h12',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  next: 'M9 18l6-6-6-6',
+  initiative: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -30,7 +33,7 @@ export type IconName = keyof typeof PATHS;
     height="18"
     fill="none"
     stroke="currentColor"
-    stroke-width="2"
+    [attr.stroke-width]="name() === 'grip' ? 3.5 : 2"
     stroke-linecap="round"
     stroke-linejoin="round"
     aria-hidden="true"

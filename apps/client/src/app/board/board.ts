@@ -161,10 +161,11 @@ export class Board {
       if (tool !== 'move') this.selectedTokenId.set(undefined);
     });
 
-    // Persisted token state → Konva nodes (also re-render when the selection changes).
+    // Persisted token state → Konva nodes (also re-render when selection or turn changes).
     effect(() => {
       const tokens = this.connection().tokens();
       const selected = this.selectedTokenId();
+      this.connection().currentTurnTokenId();
       if (this.ready()) untracked(() => this.reconcileTokens(tokens, selected));
     });
 
@@ -186,6 +187,7 @@ export class Board {
   private reconcileTokens(tokens: Token[], selectedId: string | undefined): void {
     const seen = new Set<string>();
     const meId = this.connection().me.id;
+    const turnTokenId = this.connection().currentTurnTokenId();
     for (const token of tokens) {
       seen.add(token.id);
       let node = this.tokenNodes.get(token.id);
@@ -198,6 +200,7 @@ export class Board {
       renderTokenContent(node, token, {
         meId,
         selected: token.id === selectedId,
+        hasTurn: token.id === turnTokenId,
         onImageLoaded: () =>
           this.reconcileTokens(this.connection().tokens(), this.selectedTokenId()),
       });

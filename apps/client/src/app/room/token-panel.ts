@@ -13,6 +13,10 @@ import { ApiService } from '../core/api';
 import { PLAYER_COLORS } from '../core/identity.service';
 import { initials, type RoomConnection } from '../core/room-connection';
 import { Icon } from '../ui/icon';
+import { ImageCropper } from './image-cropper';
+import { ColorPicker } from '../ui/color-picker';
+import { textColorOn } from '../ui/colors';
+import type { CropRect } from '../core/api';
 
 const NOBODY = '';
 
@@ -22,7 +26,7 @@ const NOBODY = '';
  */
 @Component({
   selector: 'app-token-panel',
-  imports: [Icon],
+  imports: [Icon, ImageCropper, ColorPicker],
   template: `
     <aside class="panel" [attr.aria-label]="isNew() ? 'Add a token' : 'Token'">
       <header>
@@ -47,7 +51,12 @@ const NOBODY = '';
         </p>
       } @else {
         <form (submit)="$event.preventDefault(); save()">
-          <div class="preview" [style.background]="color()">
+          <div
+            class="preview"
+            [class.no-colour]="color() === 'transparent'"
+            [style.background]="color() === 'transparent' ? null : color()"
+            [style.color]="textColor()"
+          >
             @if (image(); as src) {
               <img [src]="src" alt="" />
             } @else {
@@ -74,21 +83,31 @@ const NOBODY = '';
 
           <fieldset>
             <legend>Picture</legend>
-            <p class="hint small">A picture replaces the initials. It’s cropped to a square.</p>
-            <div class="row">
-              <label class="button file" [class.disabled]="uploading()">
-                {{ uploading() ? 'Uploading…' : image() ? 'Change picture…' : 'Choose picture…' }}
-                <input
-                  type="file"
-                  accept="image/*"
-                  [disabled]="uploading()"
-                  (change)="upload($any($event.target))"
-                />
-              </label>
-              @if (image()) {
-                <button type="button" (click)="image.set(undefined)">Remove picture</button>
-              }
-            </div>
+            @if (pendingFile(); as file) {
+              <app-image-cropper
+                [file]="file"
+                (confirmed)="uploadCropped(file, $event)"
+                (cancelled)="pendingFile.set(undefined)"
+              />
+            } @else {
+              <p class="hint small">
+                A picture replaces the initials. You choose which square part is shown.
+              </p>
+              <div class="row">
+                <label class="button file" [class.disabled]="uploading()">
+                  {{ uploading() ? 'Uploading…' : image() ? 'Change picture…' : 'Choose picture…' }}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    [disabled]="uploading()"
+                    (change)="choose($any($event.target))"
+                  />
+                </label>
+                @if (image()) {
+                  <button type="button" (click)="image.set(undefined)">Remove picture</button>
+                }
+              </div>
+            }
             @if (uploadError()) {
               <p class="error" role="alert">{{ uploadError() }}</p>
             }
@@ -107,19 +126,13 @@ const NOBODY = '';
 
           <fieldset>
             <legend>Colour</legend>
-            <div class="swatches">
-              @for (c of colors; track c) {
-                <button
-                  type="button"
-                  class="swatch"
-                  [style.background]="c"
-                  [class.selected]="c === color()"
-                  [attr.aria-pressed]="c === color()"
-                  [attr.aria-label]="'Colour ' + c"
-                  (click)="color.set(c)"
-                ></button>
-              }
-            </div>
+            <app-color-picker
+              label="Token colour"
+              [colors]="colors"
+              [value]="color()"
+              [allowTransparent]="true"
+              (valueChange)="color.set($event)"
+            />
           </fieldset>
 
           <fieldset>
@@ -154,7 +167,7 @@ const NOBODY = '';
           }
 
           <div class="actions">
-            <button type="submit" class="primary" [disabled]="uploading()">
+            <button type="submit" class="primary" [disabled]="uploading() || pendingFile()">
               {{ isNew() ? 'Put on the map' : 'Save changes' }}
             </button>
             @if (!isNew()) {
@@ -185,7 +198,8 @@ export class TokenPanel {
   readonly duplicated = output<Token>();
 
   private readonly api = inject(ApiService);
-  readonly colors = PLAYER_COLORS;
+  /** Player colours plus white; transparent and custom colours come from the picker. */
+  readonly colors = [...PLAYER_COLORS, '#ffffff'];
   readonly sizes = TOKEN_SIZES;
   readonly nobody = NOBODY;
 
@@ -217,7 +231,10 @@ export class TokenPanel {
   /** Initials follow the name until edited by hand. */
   private readonly labelEdited = this.initial((t) => t !== undefined);
 
+  readonly textColor = computed(() => textColorOn(this.color()));
   readonly uploading = signal(false);
+  /** Picture waiting for the user to choose the visible part. */
+  readonly pendingFile = signal<Blob | undefined>(undefined);
   readonly uploadError = signal('');
 
   setName(value: string): void {
@@ -225,14 +242,24 @@ export class TokenPanel {
     if (!this.labelEdited()) this.label.set(value.trim() ? initials(value) : '');
   }
 
-  async upload(input: HTMLInputElement): Promise<void> {
+  /** A picture was chosen: show the cropper first. */
+  choose(input: HTMLInputElement): void {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      this.uploadError.set('Please choose a picture (JPG, PNG or WebP).');
+      return;
+    }
     this.uploadError.set('');
+    this.pendingFile.set(file);
+  }
+
+  async uploadCropped(file: Blob, crop: CropRect): Promise<void> {
+    this.pendingFile.set(undefined);
     this.uploading.set(true);
     try {
-      this.image.set(await this.api.uploadTokenImage(this.connection().roomId, file));
+      this.image.set(await this.api.uploadTokenImage(this.connection().roomId, file, crop));
     } catch {
       this.uploadError.set('That picture could not be used. Try a JPG or PNG photo.');
     } finally {

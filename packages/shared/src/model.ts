@@ -6,6 +6,8 @@
  *   doc.getMap('strokes')  → id → Stroke
  *   doc.getMap('players')  → player id → PlayerIdentity (everyone who ever joined; for names/owners)
  *   doc.getMap('settings') → 'grid' → GridSize
+ *   doc.getMap('initiative') → 'entries' → InitiativeEntry[], 'currentId' → string | null,
+ *                              'round' → number
  *
  * Awareness state (ephemeral, per connected client) → PresenceState
  */
@@ -18,7 +20,18 @@ export const DOC_KEYS = {
   strokes: 'strokes',
   players: 'players',
   settings: 'settings',
+  initiative: 'initiative',
 } as const;
+
+/**
+ * One line in the initiative order: either a token (its name/picture shown live) or a free
+ * text entry such as "Lair action". No initiative values – just the order.
+ */
+export interface InitiativeEntry {
+  id: string;
+  tokenId?: string;
+  label?: string;
+}
 
 /** Size of the battle map in squares (GM setting). */
 export interface GridSize {

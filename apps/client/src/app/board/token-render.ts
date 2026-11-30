@@ -1,5 +1,6 @@
 import type { Token } from '@battlemap/shared';
 import Konva from 'konva';
+import { isLightColor, textColorOn } from '../ui/colors';
 import { CELL } from './grid-layer';
 
 /**
@@ -14,18 +15,26 @@ const OUTLINE = {
 };
 
 const SELECTION_COLOR = '#2f6fdb';
+const TURN_COLOR = '#f2b01e';
 const INSET = 3;
 const RADIUS = 6;
 
 export interface TokenRenderOptions {
   meId: string;
   selected: boolean;
+  /** Whose turn it is in the initiative order: gold ring. */
+  hasTurn: boolean;
   /** Called when a token picture finished loading, so the token can be redrawn. */
   onImageLoaded: () => void;
 }
 
+/** White and transparent tokens get a grey edge so they don't disappear on the white map. */
+const REST_ON_LIGHT = { stroke: '#9e9e9e', strokeWidth: 2, dash: [] as number[] };
+
 function outlineFor(token: Token, meId: string, active: boolean) {
-  if (!active || !token.ownerId) return OUTLINE.rest;
+  if (!active || !token.ownerId) {
+    return isLightColor(token.color) && !token.image ? REST_ON_LIGHT : OUTLINE.rest;
+  }
   return token.ownerId === meId ? OUTLINE.mine : OUTLINE.others;
 }
 
@@ -49,6 +58,24 @@ export function renderTokenContent(
   node.destroyChildren();
   const size = token.size * CELL;
   const inner = size - INSET * 2;
+
+  if (options.hasTurn) {
+    node.add(
+      new Konva.Rect({
+        x: -4,
+        y: -4,
+        width: size + 8,
+        height: size + 8,
+        cornerRadius: RADIUS + 6,
+        stroke: TURN_COLOR,
+        strokeWidth: 4,
+        shadowColor: TURN_COLOR,
+        shadowBlur: 12,
+        shadowOpacity: 0.9,
+        listening: false,
+      }),
+    );
+  }
 
   if (options.selected) {
     node.add(
@@ -78,7 +105,7 @@ export function renderTokenContent(
       fill: token.color,
       cornerRadius: RADIUS,
       shadowColor: '#000',
-      shadowOpacity: 0.3,
+      shadowOpacity: token.color === 'transparent' ? 0 : 0.3,
       shadowBlur: 4,
       shadowOffsetY: 1,
     }),
@@ -108,7 +135,11 @@ export function renderTokenContent(
         verticalAlign: 'middle',
         fontSize: Math.round(CELL * 0.36 * Math.sqrt(token.size)),
         fontStyle: 'bold',
-        fill: '#ffffff',
+        fill: textColorOn(token.color),
+        // Without a background colour, a light halo keeps the initials readable on any map.
+        ...(token.color === 'transparent'
+          ? { stroke: '#ffffff', strokeWidth: 3, fillAfterStrokeEnabled: true }
+          : {}),
         listening: false,
       }),
     );

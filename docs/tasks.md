@@ -30,6 +30,8 @@ See `docs/decisions.md` for the decisions behind the stack.
 - [x] T1.8a Grid coordinates on the edges + subtle label in every square
 - [ ] T1.8b Coordinate display modes (edges / every square / off) as a setting
 - [x] T1.9 Tokens: token panel to add/edit/delete; picture upload or initials, colour, sizes 1×1–4×4, snap to grid; several per player; GM assigns owners (or none for enemies)
+- [x] T1.9a Picture cropper: choose the visible square part before uploading
+- [x] T1.9b Token colours: white, transparent, custom colour picker (also for drawing)
 - [x] T1.10 Optional name plates on tokens
 - [x] T1.10a Duplicate tokens with automatic numbering (Rat → Rat 1 → Rat 2), placed next to the original
 - [x] T1.11 Token moving with ownership warning (non-blocking) + ownership outline while held
@@ -40,7 +42,7 @@ See `docs/decisions.md` for the decisions behind the stack.
 - [x] T2.1 Freehand drawing for all: 6 colours, 3 widths, stroke eraser, live preview while drawing, GM "Clear drawings" (undoable)
 - [x] T2.1b Shapes: line, rectangle, circle (outline/filled), snap to grid, live measurement in squares, 8 colours
 - [ ] T2.2 GM drawing layer choice (under / above fog)
-- [ ] T2.3 Initiative tracker: list, reorder, current turn, next; editable by everyone
+- [x] T2.3 Initiative tracker: drag & drop list (mouse + touch), add all/single tokens or free text, start/next/previous with round counter, tap to give the turn, gold ring on the map; editable by everyone, undoable
 - [ ] T2.4 Movement paths: capture squares while dragging, render for all, clear on next turn (fallback: next move / manual)
 - [ ] T2.5 Fog of war: solid overlay, GM translucency, reveal/hide brush + rectangle tool; hide tokens under fog in player view (client-side, D1)
 - [ ] T2.6 Handouts: upload, reveal to all, viewer

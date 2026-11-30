@@ -80,6 +80,14 @@
   position: relative;
   flex: 1;
   min-height: 0;
+  display: flex;
+}
+
+/* The map takes whatever room the initiative panel leaves. */
+.board-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
 }
 
 .board {
@@ -117,14 +125,8 @@
 }
 
 .pen-colors {
-  display: flex;
-  gap: 0.3rem;
-
-  .swatch {
-    width: 2rem;
-    height: 2rem;
-    min-height: 0;
-  }
+  --swatch-size: 2rem;
+  --swatch-gap: 0.3rem;
 }
 
 .options {
@@ -134,14 +136,6 @@
   background: #f8f6f1;
   border-top: 1px solid #ece8e0;
   box-shadow: none;
-
-  .swatch.light {
-    border-color: #bbb;
-  }
-
-  .swatch.light.selected {
-    border-color: var(--text);
-  }
 }
 
 .width-bar {
@@ -341,5 +335,26 @@ button.gm-active {
 
   .hint-bar {
     font-size: 0.8rem;
+  }
+}
+
+button.initiative-button {
+  &.selected {
+    background: #e3ecfd;
+    border-color: var(--primary);
+    color: #1d4fa8;
+  }
+
+  .turn-name {
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+    color: #6b4500;
+    background: #fff1d6;
+    border-radius: 999px;
+    padding: 0 0.45rem;
+    margin-left: 0.25rem;
   }
 }

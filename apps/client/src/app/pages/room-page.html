@@ -108,6 +108,29 @@
         <app-icon name="plus" /> Add token
       </button>
 
+      <button
+        type="button"
+        class="initiative-button"
+        [attr.aria-label]="
+          currentTurnName() ? 'Initiative – ' + currentTurnName() + '’s turn' : 'Initiative'
+        "
+        [class.selected]="initiativeOpen()"
+        [attr.aria-pressed]="initiativeOpen()"
+        (click)="toggleInitiative()"
+        [title]="
+          currentTurnName()
+            ? 'Initiative – it’s ' + currentTurnName() + '’s turn. Click to show the order.'
+            : 'Initiative order: who acts when'
+        "
+      >
+        <app-icon name="initiative" />
+        @if (currentTurnName(); as who) {
+          <span class="turn-name">{{ who }}</span>
+        } @else {
+          <span class="btn-label"> Initiative</span>
+        }
+      </button>
+
       @if (conn.isGm()) {
         <button
           type="button"
@@ -167,21 +190,13 @@
           </button>
         }
 
-        <div class="pen-colors" role="group" aria-label="Colour">
-          @for (c of penColors; track c) {
-            <button
-              type="button"
-              class="swatch"
-              [class.light]="c === '#ffffff'"
-              [style.background]="c"
-              [class.selected]="c === penColor()"
-              [attr.aria-pressed]="c === penColor()"
-              [attr.aria-label]="'Colour ' + c"
-              title="Colour"
-              (click)="penColor.set(c)"
-            ></button>
-          }
-        </div>
+        <app-color-picker
+          class="pen-colors"
+          label="Drawing colour"
+          [colors]="penColors"
+          [value]="penColor()"
+          (valueChange)="penColor.set($event)"
+        />
 
         <div class="segmented" role="group" aria-label="Line width">
           @for (w of penWidths; track w.value) {
@@ -229,19 +244,29 @@
     }
 
     <div class="stage-area">
-      <app-board
-        class="board"
-        [connection]="conn"
-        [tool]="tool()"
-        [penColor]="penColor()"
-        [penWidth]="penWidth()"
-        [drawShape]="drawShape()"
-        [drawFill]="drawFill()"
-        [snap]="snap()"
-        [selectedTokenId]="selectedTokenId()"
-        (selectedTokenIdChange)="onTokenSelected($event)"
-        (movedOthersToken)="movedOthersToken($event.ownerName)"
-      />
+      @if (initiativeOpen()) {
+        <app-initiative-panel
+          [connection]="conn"
+          (closed)="initiativeOpen.set(false)"
+          (cleared)="onInitiativeCleared(conn)"
+        />
+      }
+
+      <div class="board-wrap">
+        <app-board
+          class="board"
+          [connection]="conn"
+          [tool]="tool()"
+          [penColor]="penColor()"
+          [penWidth]="penWidth()"
+          [drawShape]="drawShape()"
+          [drawFill]="drawFill()"
+          [snap]="snap()"
+          [selectedTokenId]="selectedTokenId()"
+          (selectedTokenIdChange)="onTokenSelected($event)"
+          (movedOthersToken)="movedOthersToken($event.ownerName)"
+        />
+      </div>
 
       @if (panelOpen()) {
         <app-token-panel

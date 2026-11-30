@@ -44,13 +44,17 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 3. **GM drawing (under fog)**: the GM can draw map details that stay hidden until revealed.
 4. **Tokens**: squares that snap to the grid and come in sizes 1×1, 2×2, 3×3… Owner assignment is advisory.
    - Either an uploaded image, or a **quick token**: a coloured square with initials/short label (e.g. for enemies).
+   - **Pictures:** after choosing a picture, a cropper shows it with a square frame; drag the frame and resize it
+     (corner handle or slider) to choose which part becomes the token.
+   - **Colours:** 8 presets plus white, "no colour" (transparent – e.g. for pictures with a transparent background) and
+     a custom colour picker. Light and transparent tokens get dark initials and a grey edge so they stay visible.
    - Optional **name plate** on any token (toggle per token).
    - **Duplicate** (token panel): copies a token next to the original with the next free number – Rat → Rat 1 → Rat 2 (initials R1, R2). The copy is selected, so pressing Duplicate again continues the series. Same owner, size, colour and picture.
    - **Ownership outline** (only while a token is picked up / being dragged, as a subtle hint): green = your token, red dashed = someone else's. At rest all tokens have a plain white outline. Explained in the hint bar.
 5. **Fog of war**: a solid-colour overlay. The GM sees it translucent and players see it opaque. The GM uses brush/eraser and rectangle tools for manual reveal and re-hide. There is no line-of-sight logic. **Tokens (and their name plates) under the fog are hidden from players.**
 6. **Drawing (above fog)**: everyone draws here (see D11):
    - Shapes: freehand, straight line, rectangle, circle (dragged from the centre). Rectangles and circles can be outline only or filled (see-through, so tokens and the grid stay visible).
-   - 8 colours (incl. white for dark maps), 3 line widths.
+   - 8 colours (incl. white for dark maps) plus a custom colour picker, 3 line widths.
    - "Snap" (on by default, toggle next to the shapes) snaps corners, ends and centres to half squares: grid intersections, square centres and edge midpoints – so a circle can sit inside a single square. Off = shapes follow the pointer exactly. Drawing settings are remembered per device.
    - While drawing a shape, its size is shown in squares (line length, rectangle size, circle radius).
    - The eraser removes whole drawings it touches (outline shapes only on their line, filled shapes anywhere inside). Undo/redo for your own changes. The GM chooses per stroke/tool whether to draw under or above the fog; players always draw above. There is a "clear drawings" action for the GM.
@@ -73,10 +77,16 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 
 ## Initiative tracker
 
-- A simple ordered list of combatants (tokens and free-text entries) with no numbers.
-- Drag to reorder, mark the current turn, go to next, and add or remove entries.
-- **Everyone can edit it** (the GM sometimes delegates initiative to a player).
-- "Next turn" also clears the previous movement paths.
+- A simple ordered list of combatants (tokens and free-text entries such as "Lair action") with no numbers.
+- Opened with the "Initiative" button in the toolbar, which also shows whose turn it is. On computers the panel sits
+  next to the map (the map gets narrower); on phones it slides up from the bottom.
+- Reorder by drag & drop (grip handle, works with mouse and touch). Tap a name to give them the turn.
+- "Add all tokens on the map", add a single token, or add a free-text entry. Remove entries (the token stays on the map);
+  entries of deleted tokens disappear automatically.
+- "Start" / "Next turn" / "Previous" walk through the list; wrapping around counts the round.
+- The token whose turn it is gets a gold ring on the map.
+- **Everyone can edit it** (the GM sometimes delegates initiative to a player). All changes are undoable.
+- Planned: "Next turn" also clears the previous movement paths (T2.4).
 
 ## Handouts
 

@@ -23,8 +23,11 @@ import { ApiService } from '../core/api';
 import { IdentityService, PLAYER_COLORS } from '../core/identity.service';
 import { RoomConnection } from '../core/room-connection';
 import { GmDialog } from '../room/gm-dialog';
+import { InitiativePanel } from '../room/initiative-panel';
 import { MapSizeDialog } from '../room/map-size-dialog';
 import { TokenPanel } from '../room/token-panel';
+import { ColorPicker } from '../ui/color-picker';
+import { isHexColor } from '../ui/colors';
 import { Icon } from '../ui/icon';
 
 const DRAW_SETTINGS_KEY = 'battlemap:draw-settings';
@@ -65,7 +68,16 @@ const SHAPE_HINTS: Record<StrokeShape, string> = {
 
 @Component({
   selector: 'app-room-page',
-  imports: [Board, RouterLink, TokenPanel, GmDialog, MapSizeDialog, Icon],
+  imports: [
+    Board,
+    RouterLink,
+    TokenPanel,
+    GmDialog,
+    MapSizeDialog,
+    InitiativePanel,
+    ColorPicker,
+    Icon,
+  ],
   templateUrl: './room-page.html',
   styleUrl: './room-page.scss',
 })
@@ -109,7 +121,7 @@ export class RoomPage implements OnDestroy {
   readonly tool = signal<Tool>('move');
   private readonly savedDraw = loadDrawSettings();
   readonly penColor = signal(
-    PEN_COLORS.includes(this.savedDraw.color ?? '') ? this.savedDraw.color! : PEN_COLORS[0]!,
+    isHexColor(this.savedDraw.color ?? '') ? this.savedDraw.color! : PEN_COLORS[0]!,
   );
   readonly penWidth = signal<number>(this.savedDraw.width ?? PEN_WIDTHS.medium);
   readonly drawShape = signal<StrokeShape>(this.savedDraw.shape ?? 'free');
@@ -133,6 +145,12 @@ export class RoomPage implements OnDestroy {
 
   readonly gmDialogOpen = signal(false);
   readonly mapSizeDialogOpen = signal(false);
+  readonly initiativeOpen = signal(false);
+  readonly currentTurnName = computed(() => {
+    const conn = this.connection();
+    const id = conn?.currentTurnId();
+    return id ? conn?.initiative().find((r) => r.entry.id === id)?.name : undefined;
+  });
   readonly toast = signal<Toast | undefined>(undefined);
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -173,13 +191,33 @@ export class RoomPage implements OnDestroy {
     if (tool !== 'move') this.closePanel();
   }
 
+  /** On phones both panels are bottom sheets, so only one is open at a time. */
+  private get narrow(): boolean {
+    return window.matchMedia('(max-width: 640px)').matches;
+  }
+
+  toggleInitiative(): void {
+    const open = !this.initiativeOpen();
+    this.initiativeOpen.set(open);
+    if (open && this.narrow) this.closePanel();
+  }
+
+  onInitiativeCleared(conn: RoomConnection): void {
+    this.showToast({
+      message: 'Initiative list cleared.',
+      action: { label: 'Undo', run: () => conn.undo() },
+    });
+  }
+
   openNewToken(): void {
+    if (this.narrow) this.initiativeOpen.set(false);
     this.tool.set('move');
     this.selectedTokenId.set(undefined);
     this.addingToken.set(true);
   }
 
   onTokenSelected(id: string | undefined): void {
+    if (id && this.narrow) this.initiativeOpen.set(false);
     this.addingToken.set(false);
     this.selectedTokenId.set(id);
   }

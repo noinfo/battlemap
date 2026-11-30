@@ -52,9 +52,12 @@ export class ApiService {
     rememberGm(roomId, false);
   }
 
-  /** Crops the picture to a centred square, scales it down and uploads it. Returns its URL. */
-  async uploadTokenImage(roomId: string, file: File): Promise<string> {
-    const blob = await toSquareImage(file, TOKEN_IMAGE_SIZE);
+  /**
+   * Cuts the chosen square out of the picture (centred square if none given), scales it down
+   * and uploads it. Returns its URL.
+   */
+  async uploadTokenImage(roomId: string, file: Blob, crop?: CropRect): Promise<string> {
+    const blob = await toSquareImage(file, TOKEN_IMAGE_SIZE, crop);
     if (blob.size > MAX_UPLOAD_BYTES) throw new Error('Picture is too large');
     const res = await fetch(`${API_PATH}/rooms/${roomId}/images`, {
       method: 'POST',
@@ -75,11 +78,18 @@ function rememberGm(roomId: string, isGm: boolean): void {
   }
 }
 
-async function toSquareImage(file: File, size: number): Promise<Blob> {
+export interface CropRect {
+  x: number;
+  y: number;
+  size: number;
+}
+
+async function toSquareImage(file: Blob, size: number, crop?: CropRect): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
-  const side = Math.min(bitmap.width, bitmap.height);
-  const sx = (bitmap.width - side) / 2;
-  const sy = (bitmap.height - side) / 2;
+  const fallback = Math.min(bitmap.width, bitmap.height);
+  const side = Math.round(crop?.size ?? fallback);
+  const sx = Math.round(crop?.x ?? (bitmap.width - side) / 2);
+  const sy = Math.round(crop?.y ?? (bitmap.height - side) / 2);
   const target = Math.min(size, side);
   const canvas = document.createElement('canvas');
   canvas.width = target;
