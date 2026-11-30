@@ -18,6 +18,7 @@ See `docs/decisions.md` for the decisions behind the stack.
 ## Phase 1 – Shared board (MVP core)
 
 - [ ] T1.1 Rooms: create room, player link, separate GM password; players join with name and colour
+- [x] T1.1a Leave room button; recent rooms on the start page (rejoin as same player, remove from list)
 - [ ] T1.2 Real-time sync + robust rejoin (identity in localStorage, auto-reconnect, resync)
 - [ ] T1.3 Server-side persistence of rooms and scenes
 - [ ] T1.4 Scenes: create empty, create from upload, list, GM switches the active scene for everyone

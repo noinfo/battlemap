@@ -8,7 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { isValidRoomId, type PlayerIdentity } from '@battlemap/shared';
 import { Board } from '../board/board';
 import { IdentityService, PLAYER_COLORS } from '../core/identity.service';
@@ -26,6 +26,15 @@ import { RoomConnection } from '../core/room-connection';
     } @else if (connection(); as conn) {
       <div class="room">
         <header class="toolbar">
+          <button
+            type="button"
+            class="leave"
+            (click)="leave()"
+            title="Back to the start page, e.g. to switch rooms. Your tokens stay on the map and you can come back any time."
+          >
+            <span aria-hidden="true">←</span> Leave room
+          </button>
+
           <span class="room-name" title="Room name – share the link from your address bar">
             {{ roomId() }}
           </span>
@@ -134,6 +143,7 @@ export class RoomPage implements OnDestroy {
   readonly roomId = input.required<string>();
 
   private readonly identities = inject(IdentityService);
+  private readonly router = inject(Router);
 
   readonly colors = PLAYER_COLORS;
   readonly validRoom = computed(() => isValidRoomId(this.roomId()));
@@ -187,7 +197,13 @@ export class RoomPage implements OnDestroy {
     this.toastTimer = setTimeout(() => this.toast.set(undefined), 4000);
   }
 
+  leave(): void {
+    // Destroying the connection happens in ngOnDestroy when the route changes.
+    void this.router.navigate(['/']);
+  }
+
   private connect(roomId: string, identity: PlayerIdentity): void {
+    this.identities.touchRoom(roomId);
     this.connection()?.destroy();
     this.connection.set(new RoomConnection(roomId, identity));
   }

@@ -14,6 +14,14 @@ export const PLAYER_COLORS = [
 ] as const;
 
 const LAST_NAME_KEY = 'battlemap:last-name';
+const RECENT_ROOMS_KEY = 'battlemap:recent-rooms';
+const MAX_RECENT_ROOMS = 10;
+
+export interface RecentRoom {
+  roomId: string;
+  /** The name you used in that room. */
+  name: string;
+}
 const identityKey = (roomId: string) => `battlemap:identity:${roomId}`;
 
 /**
@@ -49,6 +57,33 @@ export class IdentityService {
 
   lastName(): string {
     return safeGet(LAST_NAME_KEY) ?? '';
+  }
+
+  /** Remember a visited room so the start page can offer it again (most recent first). */
+  touchRoom(roomId: string): void {
+    const ids = [roomId, ...this.recentRoomIds().filter((id) => id !== roomId)];
+    safeSet(RECENT_ROOMS_KEY, JSON.stringify(ids.slice(0, MAX_RECENT_ROOMS)));
+  }
+
+  recentRooms(): RecentRoom[] {
+    return this.recentRoomIds().flatMap((roomId) => {
+      const identity = this.get(roomId);
+      return identity ? [{ roomId, name: identity.name }] : [];
+    });
+  }
+
+  /** Removes a room from the list only; you keep your identity if you open its link again. */
+  removeRecentRoom(roomId: string): void {
+    safeSet(RECENT_ROOMS_KEY, JSON.stringify(this.recentRoomIds().filter((id) => id !== roomId)));
+  }
+
+  private recentRoomIds(): string[] {
+    try {
+      const value: unknown = JSON.parse(safeGet(RECENT_ROOMS_KEY) ?? '[]');
+      return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+    } catch {
+      return [];
+    }
   }
 }
 
