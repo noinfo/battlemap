@@ -33,7 +33,7 @@ Angular (latest, standalone components + signals). Shared types between client a
 
 ## D6 – Hosting on Uberspace 7 (2026-11-30, partly verified)
 
-The account runs Uberspace 7; migrating to 8 only if needed. Uberspace offers selectable Node.js versions (18/20/22 listed in the manual), long-running services via supervisord, and web backends that proxy through nginx, optionally per domain. WebSocket apps (e.g. Node-RED, Uptime Kuma) run there per the Uberspace lab guides. Decided: dedicated subdomain `battlemap.noinfo.de` (root path, no prefix handling). One supervisord service on port 3800; data in `~/battlemap-data`; build on the host via `scripts/deploy-uberspace.sh`. Still to check on the account: Node version, WebSocket idle timeouts on the proxy, storage quota.
+The account runs Uberspace 7; migrating to 8 only if needed. Uberspace offers selectable Node.js versions (18/20/22 listed in the manual), long-running services via supervisord, and web backends that proxy through nginx, optionally per domain. WebSocket apps (e.g. Node-RED, Uptime Kuma) run there per the Uberspace lab guides. Decided: dedicated subdomain `battlemap.noinfo.de` (root path, no prefix handling). One supervisord service on port 3800; data in `~/battlemap-data`; no build on the host (see D8). Still to check on the account: Node version, WebSocket idle timeouts on the proxy, storage quota.
 
 ## D7 – Own sync server on y-protocols, stable Yjs 13 (2026-11-30)
 
@@ -44,3 +44,15 @@ The official `@y/websocket-server` currently depends on Yjs 14 pre-releases, whi
 - WebSocket ping every 25 s detects dead connections and keeps idle ones alive behind the Uberspace proxy.
 - The same Node process serves the built Angular app (SPA fallback) and `/healthz`.
 - Room ids are restricted to `[a-z0-9-]{3,64}` (used in URLs and file names).
+
+## D8 – Build in CI, ship a self-contained release (2026-11-30)
+
+The first build on Uberspace 7 failed: `sass-embedded` (used by the Angular build) ships a precompiled binary that
+crashes on Uberspace's old Linux base (CentOS 7), which also took esbuild down. Other native build tools carry the
+same risk, and building Angular on a shared host is heavy anyway.
+
+- GitHub Actions builds and tests on every push; pushes to `main` publish the result to the `deploy` branch.
+- The server is bundled with esbuild into one ESM file (`server/main.mjs`), so Uberspace needs no `npm install`;
+  its only runtime dependencies (ws, yjs, y-protocols, lib0) are plain JavaScript.
+- Uberspace keeps a shallow checkout of `deploy` and updates with `update.sh` (fetch, reset, restart, health check).
+- The release is tested in CI exactly as shipped (smoke test runs against `release/server/main.mjs`).

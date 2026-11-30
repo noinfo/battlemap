@@ -8,9 +8,10 @@ See `docs/decisions.md` for the decisions behind the stack.
 - [x] T0.2 Choose the stack: Angular + Node/TS monorepo, Yjs + y-websocket, Konva (D2–D5)
 - [ ] T0.3 Data model as Yjs document structure: Room, Scene, Background, Grid, Token (image | quick; optional name plate), Stroke (layer: under/above fog), FogMask, Path, InitiativeEntry, Handout; plus awareness state (presence, pings, live drags). Decide server persistence for Yjs docs and storage for uploaded images.
 - [x] T0.4a Project scaffold: npm workspaces (`packages/shared`, `apps/server`, `apps/client`), strict TS, Prettier
-- [x] T0.4b Deploy script + supervisord service for Uberspace (`docs/deploy-uberspace.md`)
+- [x] T0.4b Deployment for Uberspace: CI builds a self-contained release to the `deploy` branch; supervisord service + `update.sh` (`docs/deploy-uberspace.md`, D8)
 - [ ] T0.4d First deployment to https://battlemap.noinfo.de; check WebSocket through the Uberspace proxy and idle behaviour
-- [ ] T0.4c Linting (ESLint/oxlint) and CI (build + tests on push)
+- [x] T0.4c CI: build, format check, unit tests, sync smoke test against the release bundle
+- [ ] T0.4e Linting (ESLint/oxlint)
 - [ ] T0.5 UX baseline: tooltip/hint component, icon + label toolbar pattern, undo via Y.UndoManager, connection status indicator
 - [x] T0.6 Spike: Yjs + Konva prototype – grid with coordinates, quick tokens with name plates, live drag via awareness, ownership toast, presence list, connection status, rejoin from localStorage, file persistence (verified by `scripts/sync-smoke-test.mjs` and a two-browser test)
 

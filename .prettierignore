@@ -3,3 +3,5 @@ dist
 .angular
 data
 package-lock.json
+/release
+dist-bundle

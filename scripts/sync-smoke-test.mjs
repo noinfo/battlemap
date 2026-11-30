@@ -1,12 +1,15 @@
 // End-to-end smoke test for the sync server: two clients, server restart, offline edits.
 // Usage: node scripts/sync-smoke-test.mjs   (builds must exist; starts its own server)
+// SERVER_ENTRY=release/server/main.mjs CLIENT_DIR=release/client node scripts/sync-smoke-test.mjs  → tests a release
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
-const require = createRequire(path.resolve('apps/client/package.json'));
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(path.join(repoRoot, 'apps/client/package.json'));
 const Y = require('yjs');
 const { WebsocketProvider } = require('y-websocket');
 const WebSocket = require('ws');
@@ -17,16 +20,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let server;
 
 function startServer() {
-  server = spawn('node', ['apps/server/dist/main.js'], {
-    env: {
-      ...process.env,
-      PORT: String(PORT),
-      HOST: '127.0.0.1',
-      DATA_DIR: dataDir,
-      SAVE_DEBOUNCE_MS: '100',
+  server = spawn(
+    'node',
+    [path.resolve(process.env.SERVER_ENTRY ?? path.join(repoRoot, 'apps/server/dist/main.js'))],
+    {
+      env: {
+        ...process.env,
+        PORT: String(PORT),
+        HOST: '127.0.0.1',
+        DATA_DIR: dataDir,
+        SAVE_DEBOUNCE_MS: '100',
+      },
+      stdio: ['ignore', 'pipe', 'inherit'],
     },
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
+  );
   return new Promise((resolve) =>
     server.stdout.on('data', (d) => d.toString().includes('listening') && resolve()),
   );
