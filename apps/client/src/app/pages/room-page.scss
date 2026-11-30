@@ -150,3 +150,25 @@
     border-color: var(--text);
   }
 }
+
+.legend {
+  &::before {
+    content: '';
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    margin-right: 0.3em;
+    vertical-align: -0.1em;
+    border-radius: 2px;
+    border: 2px solid;
+  }
+
+  &.mine::before {
+    border-color: #1f9d3a;
+  }
+
+  &.others::before {
+    border-color: #d32f2f;
+    border-style: dashed;
+  }
+}

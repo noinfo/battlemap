@@ -122,7 +122,7 @@ export class Board {
         this.tokenNodes.set(token.id, node);
         this.tokenLayer.add(node);
       } else {
-        renderTokenContent(node, token);
+        renderTokenContent(node, token, this.connection().me.id);
       }
       node.setAttr('token', token);
       if (token.id !== this.localDragId && !this.remoteDragIds.has(token.id)) {
@@ -154,7 +154,7 @@ export class Board {
       y: token.row * CELL,
       draggable: true,
     });
-    renderTokenContent(node, token);
+    renderTokenContent(node, token, this.connection().me.id);
 
     node.on('mouseenter', () => (this.stage.container().style.cursor = 'grab'));
     node.on('mouseleave', () => (this.stage.container().style.cursor = ''));
@@ -211,7 +211,23 @@ export class Board {
   }
 }
 
-function renderTokenContent(node: Konva.Group, token: Token): void {
+/**
+ * Outline shows ownership at a glance: green = yours, red (dashed) = someone else's,
+ * white = unowned (GM tokens). The dash keeps it readable for red-green colour blindness.
+ */
+const OUTLINE = {
+  mine: { stroke: '#1f9d3a', dash: [] as number[] },
+  others: { stroke: '#d32f2f', dash: [6, 4] },
+  unowned: { stroke: '#ffffff', dash: [] as number[] },
+};
+
+function outlineFor(token: Token, meId: string) {
+  if (!token.ownerId) return OUTLINE.unowned;
+  return token.ownerId === meId ? OUTLINE.mine : OUTLINE.others;
+}
+
+function renderTokenContent(node: Konva.Group, token: Token, meId: string): void {
+  const outline = outlineFor(token, meId);
   node.destroyChildren();
   const size = token.size * CELL;
   const inset = 3;
@@ -222,8 +238,9 @@ function renderTokenContent(node: Konva.Group, token: Token): void {
       width: size - inset * 2,
       height: size - inset * 2,
       fill: token.color,
-      stroke: '#ffffff',
-      strokeWidth: 2,
+      stroke: outline.stroke,
+      strokeWidth: 3,
+      dash: outline.dash,
       cornerRadius: 6,
       shadowColor: '#000',
       shadowOpacity: 0.3,

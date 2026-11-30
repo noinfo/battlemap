@@ -76,7 +76,11 @@ import { RoomConnection } from '../core/room-connection';
           "
         />
 
-        <p class="hint-bar">Drag a token to move it · drag empty space to pan · scroll to zoom</p>
+        <p class="hint-bar">
+          <span class="legend mine">Green outline: your token</span> ·
+          <span class="legend others">red dashed: someone else's</span> · drag a token to move it ·
+          drag empty space to pan · scroll to zoom
+        </p>
 
         @if (toast(); as message) {
           <div class="toast" role="status">{{ message }}</div>
