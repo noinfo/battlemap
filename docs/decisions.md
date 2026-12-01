@@ -107,3 +107,18 @@ same risk, and building Angular on a shared host is heavy anyway.
   fog and paths therefore always line up with the squares, whatever the picture looks like.
 - Map pictures are compressed in the browser until they're below ~950 KB (WebP, JPEG fallback), so a web-server upload
   limit (nginx defaults to 1 MB) can't get in the way. The server limit is 10 MB.
+
+## D14 – Zoom lands on preset levels; pinch handled before Konva (2026-12-01)
+
+On the iPad, pinching was too sensitive: you overshot in both directions and never landed on a useful size.
+
+- Preset levels 25, 50, 75, 100, 125, 150, 200, 300 %. The zoom buttons, the keys + / − and each mouse-wheel notch step
+  through them; 100 % (one square = 50 px) is the default and has its own reset button, plus "Whole map".
+- Pinch is damped (zoom follows finger spread to the power of 0.7), only starts zooming after the fingers spread or close
+  by 8 % (so a two-finger pan doesn't zoom), and settles on a preset within ±7 % when the fingers lift. The spot between
+  the fingers stays put, so two fingers also pan.
+- Pinch runs on the raw touch events (capture phase) and hides those moves from Konva, so a pinch never drags a token,
+  draws, or taps something. A token picked up by the first finger goes back unchanged. Safari's own gesture events are
+  blocked (no page zoom); on a trackpad they zoom the map.
+- Trackpad two-finger scrolling pans the map; trackpad pinch (Ctrl + wheel) zooms smoothly. Zoom rules live in
+  `board/zoom.ts` with unit tests.

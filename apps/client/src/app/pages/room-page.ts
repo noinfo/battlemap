@@ -8,6 +8,7 @@ import {
   OnDestroy,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -19,6 +20,7 @@ import {
   type Token,
 } from '@battlemap/shared';
 import { Board, type Tool } from '../board/board';
+import { DEFAULT_ZOOM, formatZoom, MAX_ZOOM, MIN_ZOOM } from '../board/zoom';
 import { ApiService } from '../core/api';
 import { IdentityService, PLAYER_COLORS } from '../core/identity.service';
 import { RoomConnection } from '../core/room-connection';
@@ -56,7 +58,7 @@ interface Toast {
 }
 
 const TOOL_HINTS: Record<Exclude<Tool, 'draw'>, string> = {
-  move: 'Drag a token to move it, tap it to edit · drag empty space to pan · scroll or pinch to zoom',
+  move: 'Drag a token to move it, tap it to edit · drag empty space to pan · pinch or scroll to zoom',
   erase: 'Swipe over a drawing to erase it · Undo brings it back',
 };
 
@@ -120,6 +122,15 @@ export class RoomPage implements OnDestroy {
     if (tool !== 'draw') return TOOL_HINTS[tool];
     return `${SHAPE_HINTS[this.drawShape()]} · Undo removes your last drawing`;
   });
+
+  /** The map, for the zoom control in the bottom bar. */
+  readonly board = viewChild(Board);
+  readonly minZoom = MIN_ZOOM;
+  readonly maxZoom = MAX_ZOOM;
+  readonly formatZoom = formatZoom;
+  isDefaultZoom(zoom: number): boolean {
+    return Math.abs(zoom - DEFAULT_ZOOM) < 0.005;
+  }
 
   readonly validRoom = computed(() => isValidRoomId(this.roomId()));
   readonly connection = signal<RoomConnection | undefined>(undefined);
@@ -345,13 +356,23 @@ export class RoomPage implements OnDestroy {
     void this.router.navigate(['/']);
   }
 
-  /** Ctrl/Cmd+Z = undo, Ctrl/Cmd+Shift+Z or Ctrl+Y = redo (not while typing). */
+  /**
+   * Ctrl/Cmd+Z = undo, Ctrl/Cmd+Shift+Z or Ctrl+Y = redo; + / − / 0 = zoom in / out / normal
+   * size (not while typing).
+   */
   @HostListener('window:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
     const conn = this.connection();
     const target = event.target as HTMLElement | null;
     if (!conn || target?.closest('input, textarea, select')) return;
-    if (!(event.ctrlKey || event.metaKey)) return;
+    if (!(event.ctrlKey || event.metaKey || event.altKey)) {
+      // Ctrl +/− stays the browser's own page zoom.
+      const board = this.board();
+      if (board && (event.key === '+' || event.key === '=')) board.zoomIn();
+      else if (board && (event.key === '-' || event.key === '−')) board.zoomOut();
+      else if (board && event.key === '0') board.resetZoom();
+      return;
+    }
     const key = event.key.toLowerCase();
     if (key === 'z' && !event.shiftKey) {
       event.preventDefault();

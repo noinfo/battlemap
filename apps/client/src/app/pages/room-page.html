@@ -323,15 +323,60 @@
       }
     </div>
 
-    <p class="hint-bar">
-      {{ hint() }}
-      @if (tool() === 'move') {
-        <span class="wide-only"
-          >· while you hold a token, its outline shows <span class="legend mine">yours</span> or
-          <span class="legend others">someone else's</span></span
-        >
+    <div class="hint-bar">
+      <p class="hint-text">
+        {{ hint() }}
+        @if (tool() === 'move') {
+          <span class="wide-only"
+            >· while you hold a token, its outline shows <span class="legend mine">yours</span> or
+            <span class="legend others">someone else's</span></span
+          >
+        }
+      </p>
+
+      @if (board(); as b) {
+        <div class="zoom-control" role="group" aria-label="Zoom">
+          <button
+            type="button"
+            aria-label="Zoom out"
+            title="Zoom out (key: −)"
+            [disabled]="b.zoom() <= minZoom"
+            (click)="b.zoomOut()"
+          >
+            <app-icon name="minus" />
+          </button>
+          <span class="zoom-level" role="status" aria-live="polite" title="Current zoom">{{
+            formatZoom(b.zoom())
+          }}</span>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            title="Zoom in (key: +)"
+            [disabled]="b.zoom() >= maxZoom"
+            (click)="b.zoomIn()"
+          >
+            <app-icon name="plus" />
+          </button>
+          <button
+            type="button"
+            aria-label="Normal size"
+            title="Back to normal size, 100 % (key: 0)"
+            [disabled]="isDefaultZoom(b.zoom())"
+            (click)="b.resetZoom()"
+          >
+            <app-icon name="zoom-reset" /><span class="btn-label"> 100 %</span>
+          </button>
+          <button
+            type="button"
+            aria-label="Whole map"
+            title="Show the whole map"
+            (click)="b.showWholeMap()"
+          >
+            <app-icon name="fit-map" /><span class="btn-label"> Whole map</span>
+          </button>
+        </div>
       }
-    </p>
+    </div>
 
     @if (toast(); as t) {
       <div class="toast" role="status">

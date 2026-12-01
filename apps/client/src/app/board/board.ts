@@ -26,11 +26,20 @@ import type { RoomConnection } from '../core/room-connection';
 import { CELL, createGridLayer, LABEL_MARGIN } from './grid-layer';
 import { createDrawingNode, hasSize, measure, snapToGrid, type DrawingLike } from './shapes';
 import { renderTokenContent, setTokenActive } from './token-render';
+import {
+  clampZoom,
+  DEFAULT_ZOOM,
+  fitZoom,
+  pinchStartsZoom,
+  pinchZoom,
+  snapZoom,
+  stepZoom,
+  wheelIntent,
+  wheelPinchFactor,
+} from './zoom';
 
 export type Tool = 'move' | 'draw' | 'erase';
 
-const MIN_SCALE = 0.3;
-const MAX_SCALE = 3;
 const DRAG_BROADCAST_MS = 50;
 const DRAW_BROADCAST_MS = 60;
 
@@ -146,6 +155,8 @@ export class Board {
   private localDragId: string | undefined;
   private remoteDragIds = new Set<string>();
   private lastDragBroadcast = 0;
+  /** Set while a token drag is stopped because a pinch started (the move is not saved). */
+  private cancellingDrag = false;
 
   /** Pointer gesture in progress (draw or erase). */
   private gesture:
@@ -179,11 +190,12 @@ export class Board {
       this.stage.add(this.backgroundLayer, this.tokenLayer, this.drawLayer, this.liveLayer);
 
       this.setupZoom();
-      this.setupPinchZoom();
+      const removePinch = this.setupPinchZoom(el);
       this.setupPointerTools();
       this.setupTextTool();
 
       this.stage.on('click tap', (e) => {
+        if (this.tapsSuppressed()) return;
         if (this.tool() === 'move' && e.target === this.stage) this.selectedTokenId.set(undefined);
       });
 
@@ -196,6 +208,9 @@ export class Board {
       window.addEventListener('pointercancel', endGesture);
       destroyRef.onDestroy(() => {
         resize.disconnect();
+        removePinch();
+        this.stopAnimation();
+        clearTimeout(this.wheelSnapTimer);
         window.removeEventListener('pointerup', endGesture);
         window.removeEventListener('pointercancel', endGesture);
         this.stage.destroy();
@@ -343,7 +358,9 @@ export class Board {
     // Picking a token up (press or touch) shows its ownership outline until it is released.
     node.on('mousedown touchstart', () => setTokenActive(node, meId(), true));
     node.on('mouseup touchend dragend', () => setTokenActive(node, meId(), false));
-    node.on('click tap', () => this.selectedTokenId.set(token.id));
+    node.on('click tap', () => {
+      if (!this.tapsSuppressed()) this.selectedTokenId.set(token.id);
+    });
 
     node.on('mouseenter', () => (this.stage.container().style.cursor = 'grab'));
     node.on('mouseleave', () => (this.stage.container().style.cursor = ''));
@@ -365,6 +382,13 @@ export class Board {
     node.on('dragend', () => {
       setTokenActive(node, meId(), false);
       const current = node.getAttr('token') as Token;
+      if (this.cancellingDrag) {
+        // A second finger turned this into a pinch: the token goes back, nothing is saved.
+        this.connection().setDrag(null);
+        this.localDragId = undefined;
+        this.settle(current.id);
+        return;
+      }
       const grid = this.connection().grid();
       const col = clamp(Math.round(node.x() / CELL), 0, grid.cols - current.size);
       const row = clamp(Math.round(node.y() / CELL), 0, grid.rows - current.size);
@@ -497,6 +521,7 @@ export class Board {
     // Text tool: tap empty space to write, tap a text to change it (drag = move, see above).
     this.stage.on('click tap', (e) => {
       if (this.tool() !== 'draw' || this.drawShape() !== 'text' || this.alignMode()) return;
+      if (this.tapsSuppressed()) return;
       // Touch: one tap arrives as "tap" and then "click" – handle the "tap", skip its "click".
       const now = performance.now();
       if (e.type === 'tap') this.lastTextTap = now;
@@ -770,53 +795,303 @@ export class Board {
 
   /* ---------- zoom ---------- */
 
-  private zoomAt(point: Konva.Vector2d, scale: number): void {
-    const oldScale = this.stage.scaleX();
-    const next = clamp(scale, MIN_SCALE, MAX_SCALE);
-    const anchor = {
-      x: (point.x - this.stage.x()) / oldScale,
-      y: (point.y - this.stage.y()) / oldScale,
-    };
-    this.stage.scale({ x: next, y: next });
-    this.stage.position({ x: point.x - anchor.x * next, y: point.y - anchor.y * next });
+  /** Current zoom (1 = normal size), shown in the zoom control. */
+  readonly zoom = signal(DEFAULT_ZOOM);
+  /** Running zoom animation (buttons, wheel steps, settling after a pinch). */
+  private animation: { frame: number; zoom: number } | undefined;
+  /** Two-finger gesture in progress: pans with the fingers, zooms once they spread or close. */
+  private pinch:
+    | {
+        startDistance: number;
+        startZoom: number;
+        zooming: boolean;
+        anchor: Konva.Vector2d;
+        center: Konva.Vector2d;
+      }
+    | undefined;
+  /** After a pinch, the finger still on the glass does nothing until all fingers are lifted. */
+  private touchLocked = false;
+  private touchCount = 0;
+  /** Taps right after a pinch are leftovers of it, not real taps. */
+  private suppressTapsUntil = 0;
+  /** Trackpad pinch in Safari (gesture events) – ignore the matching wheel events meanwhile. */
+  private safariGesture: { zoom: number; point: Konva.Vector2d } | undefined;
+  private lastWheelStep = 0;
+  private wheelSnapTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Zoom in one step (around the middle of the view). */
+  zoomIn(): void {
+    this.zoomTo(stepZoom(this.targetZoom(), 1));
   }
 
+  /** Zoom out one step (around the middle of the view). */
+  zoomOut(): void {
+    this.zoomTo(stepZoom(this.targetZoom(), -1));
+  }
+
+  /** Back to normal size (one square = 50 pixels), keeping the middle of the view in place. */
+  resetZoom(): void {
+    this.zoomTo(DEFAULT_ZOOM);
+  }
+
+  /** Zoom and move so the whole map (with its row/column labels) fits into the view. */
+  showWholeMap(): void {
+    const grid = this.connection().grid();
+    const content = {
+      width: grid.cols * CELL + LABEL_MARGIN,
+      height: grid.rows * CELL + LABEL_MARGIN,
+    };
+    const view = { width: this.stage.width(), height: this.stage.height() };
+    const zoom = fitZoom(content, view);
+    // The labels sit left of / above the map at negative coordinates.
+    this.animateView(zoom, {
+      x: view.width / 2 - (content.width / 2 - LABEL_MARGIN) * zoom,
+      y: view.height / 2 - (content.height / 2 - LABEL_MARGIN) * zoom,
+    });
+  }
+
+  private tapsSuppressed(): boolean {
+    return performance.now() < this.suppressTapsUntil;
+  }
+
+  /** Where a running animation is heading, otherwise the current zoom. */
+  private targetZoom(): number {
+    return this.animation?.zoom ?? this.stage.scaleX();
+  }
+
+  private viewCenter(): Konva.Vector2d {
+    return { x: this.stage.width() / 2, y: this.stage.height() / 2 };
+  }
+
+  /** Board position under a point of the view. */
+  private boardPointAt(point: Konva.Vector2d): Konva.Vector2d {
+    const zoom = this.stage.scaleX();
+    return { x: (point.x - this.stage.x()) / zoom, y: (point.y - this.stage.y()) / zoom };
+  }
+
+  private setView(zoom: number, position: Konva.Vector2d): void {
+    // An open text field would no longer sit on its spot – finish it first.
+    if (this.textEdit && zoom !== this.stage.scaleX()) this.commitText();
+    this.stage.scale({ x: zoom, y: zoom });
+    this.stage.position(position);
+    this.zoom.set(zoom);
+  }
+
+  /** Zoom immediately, keeping the board point under `point` where it is. */
+  private zoomAt(point: Konva.Vector2d, zoom: number): void {
+    const next = clampZoom(zoom);
+    const anchor = this.boardPointAt(point);
+    this.setView(next, { x: point.x - anchor.x * next, y: point.y - anchor.y * next });
+  }
+
+  /** Zoom smoothly, keeping the board point under `point` (default: middle of the view). */
+  private zoomTo(zoom: number, point = this.viewCenter()): void {
+    const next = clampZoom(zoom);
+    // Aim from where a running animation is heading, so quick repeated clicks add up.
+    const anim = this.animation;
+    if (anim) {
+      cancelAnimationFrame(anim.frame);
+      this.animation = undefined;
+    }
+    const anchor = this.boardPointAt(point);
+    this.animateView(next, { x: point.x - anchor.x * next, y: point.y - anchor.y * next });
+  }
+
+  private stopAnimation(): void {
+    if (this.animation) cancelAnimationFrame(this.animation.frame);
+    this.animation = undefined;
+  }
+
+  private animateView(zoom: number, position: Konva.Vector2d, duration = 180): void {
+    this.stopAnimation();
+    const from = { zoom: this.stage.scaleX(), x: this.stage.x(), y: this.stage.y() };
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const k = 1 - Math.pow(1 - t, 3); // ease out
+      this.setView(from.zoom + (zoom - from.zoom) * k, {
+        x: from.x + (position.x - from.x) * k,
+        y: from.y + (position.y - from.y) * k,
+      });
+      if (t < 1) this.animation = { frame: requestAnimationFrame(step), zoom };
+      else this.animation = undefined;
+    };
+    this.animation = { frame: requestAnimationFrame(step), zoom };
+  }
+
+  /** Mouse wheel: one notch = one zoom step. Trackpad: pinch zooms smoothly, scrolling pans. */
   private setupZoom(): void {
     this.stage.on('wheel', (e) => {
       e.evt.preventDefault();
       const pointer = this.stage.getPointerPosition();
       if (!pointer) return;
-      const factor = e.evt.deltaY > 0 ? 1 / 1.1 : 1.1;
-      this.zoomAt(pointer, this.stage.scaleX() * factor);
+      const intent = wheelIntent(e.evt);
+      if (intent === 'pan') {
+        this.stopAnimation();
+        this.stage.position({ x: this.stage.x() - e.evt.deltaX, y: this.stage.y() - e.evt.deltaY });
+      } else if (intent === 'pinch') {
+        if (this.safariGesture) return;
+        this.stopAnimation();
+        this.zoomAt(pointer, this.stage.scaleX() * wheelPinchFactor(e.evt.deltaY));
+        // Settle on a nearby preset once the pinch is over.
+        clearTimeout(this.wheelSnapTimer);
+        this.wheelSnapTimer = setTimeout(() => this.settleZoom(pointer), 200);
+      } else {
+        // Fast wheels send several events per notch.
+        const now = performance.now();
+        if (now - this.lastWheelStep < 90) return;
+        this.lastWheelStep = now;
+        this.zoomTo(stepZoom(this.targetZoom(), e.evt.deltaY > 0 ? -1 : 1), pointer);
+      }
     });
   }
 
-  /** Two-finger pinch to zoom (phones/tablets), in every tool. */
-  private setupPinchZoom(): void {
-    let lastDistance = 0;
-    this.stage.on('touchmove', (e) => {
-      const touches = e.evt.touches;
-      if (touches.length !== 2) return;
-      e.evt.preventDefault();
+  /** After a pinch: land exactly on a preset if the zoom is close to one. */
+  private settleZoom(point: Konva.Vector2d): void {
+    const zoom = this.stage.scaleX();
+    const snapped = snapZoom(zoom);
+    if (snapped !== zoom) this.zoomTo(snapped, point);
+  }
+
+  /**
+   * Two-finger pinch (phones/tablets), in every tool. Handled on the raw touch events before
+   * Konva sees them: while two fingers are down, Konva gets no movement, so nothing is dragged,
+   * drawn or tapped by accident.
+   */
+  private setupPinchZoom(el: HTMLElement): () => void {
+    const touchCenter = (touches: TouchList): Konva.Vector2d => {
+      const rect = el.getBoundingClientRect();
       const [a, b] = [touches[0]!, touches[1]!];
-      const rect = this.stage.container().getBoundingClientRect();
-      const center = {
+      return {
         x: (a.clientX + b.clientX) / 2 - rect.left,
         y: (a.clientY + b.clientY) / 2 - rect.top,
       };
-      const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-      if (this.stage.isDragging()) this.stage.stopDrag();
-      // A second finger cancels drawing/erasing.
-      if (this.gesture?.kind === 'draw') {
-        this.gesture.node.destroy();
-        this.gesture.label.destroy();
-        this.connection().setDrawing(null);
+    };
+    const touchDistance = (touches: TouchList): number => {
+      const [a, b] = [touches[0]!, touches[1]!];
+      return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    };
+
+    const onStart = (e: TouchEvent) => {
+      this.touchCount = e.touches.length;
+      if (e.touches.length < 2 || this.pinch) return;
+      this.cancelForPinch();
+      const center = touchCenter(e.touches);
+      this.pinch = {
+        startDistance: touchDistance(e.touches),
+        startZoom: this.stage.scaleX(),
+        zooming: false,
+        anchor: this.boardPointAt(center),
+        center,
+      };
+    };
+
+    const onMove = (e: TouchEvent) => {
+      if (!this.pinch && !this.touchLocked) return;
+      e.preventDefault();
+      e.stopPropagation(); // Konva must not drag or draw with these fingers
+      const pinch = this.pinch;
+      if (!pinch || e.touches.length < 2) return;
+      const center = touchCenter(e.touches);
+      const distance = touchDistance(e.touches);
+      if (!pinch.zooming && pinchStartsZoom(pinch.startDistance, distance)) {
+        // Start zooming from here, so there's no jump.
+        pinch.zooming = true;
+        pinch.startDistance = distance;
+        pinch.startZoom = this.stage.scaleX();
       }
-      this.gesture = undefined;
-      if (lastDistance > 0) this.zoomAt(center, (this.stage.scaleX() * distance) / lastDistance);
-      lastDistance = distance;
-    });
-    this.stage.on('touchend touchcancel', () => (lastDistance = 0));
+      const zoom = pinch.zooming
+        ? pinchZoom(pinch.startZoom, pinch.startDistance, distance)
+        : pinch.startZoom;
+      // The spot between the fingers stays between the fingers (so two fingers also pan).
+      pinch.center = center;
+      this.setView(zoom, {
+        x: center.x - pinch.anchor.x * zoom,
+        y: center.y - pinch.anchor.y * zoom,
+      });
+    };
+
+    const onEnd = (e: TouchEvent) => {
+      this.touchCount = e.touches.length;
+      const pinch = this.pinch;
+      if (pinch && e.touches.length < 2) {
+        this.pinch = undefined;
+        this.touchLocked = e.touches.length > 0;
+        if (pinch.zooming) this.settleZoom(pinch.center);
+      } else if (this.touchLocked && e.touches.length === 0) {
+        this.touchLocked = false;
+      }
+      if (pinch || this.touchLocked) this.suppressTapsUntil = performance.now() + 500;
+      else if (e.touches.length === 0 && this.tapsSuppressed()) {
+        this.suppressTapsUntil = performance.now() + 400; // the "click" that follows the touch
+      }
+    };
+
+    // Konva also listens to pointer events; keep the pinch fingers away from it as well.
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' && (this.pinch || this.touchLocked)) e.stopPropagation();
+    };
+
+    // Safari: stop the page itself from zooming; a trackpad pinch (no fingers on the glass)
+    // arrives only as these gesture events and zooms the map.
+    const onGesture = (e: Event) => {
+      e.preventDefault();
+      const g = e as Event & { scale: number; clientX: number; clientY: number };
+      if (e.type === 'gesturestart') {
+        if (this.touchCount > 0) return;
+        const rect = el.getBoundingClientRect();
+        this.stopAnimation();
+        this.safariGesture = {
+          zoom: this.stage.scaleX(),
+          point: { x: g.clientX - rect.left, y: g.clientY - rect.top },
+        };
+      } else if (e.type === 'gesturechange' && this.safariGesture) {
+        const { zoom, point } = this.safariGesture;
+        this.zoomAt(point, pinchZoom(zoom, 1, g.scale));
+      } else if (e.type === 'gestureend' && this.safariGesture) {
+        const { point } = this.safariGesture;
+        this.safariGesture = undefined;
+        this.settleZoom(point);
+      }
+    };
+
+    const active = { capture: true, passive: false } as const;
+    el.addEventListener('touchstart', onStart, active);
+    el.addEventListener('touchmove', onMove, active);
+    el.addEventListener('touchend', onEnd, active);
+    el.addEventListener('touchcancel', onEnd, active);
+    el.addEventListener('pointermove', onPointerMove, true);
+    const gestures = ['gesturestart', 'gesturechange', 'gestureend'];
+    gestures.forEach((type) => el.addEventListener(type, onGesture, active));
+    return () => {
+      el.removeEventListener('touchstart', onStart, active);
+      el.removeEventListener('touchmove', onMove, active);
+      el.removeEventListener('touchend', onEnd, active);
+      el.removeEventListener('touchcancel', onEnd, active);
+      el.removeEventListener('pointermove', onPointerMove, true);
+      gestures.forEach((type) => el.removeEventListener(type, onGesture, active));
+    };
+  }
+
+  /** A second finger arrived: whatever the first finger started is cancelled, not committed. */
+  private cancelForPinch(): void {
+    this.stopAnimation();
+    this.suppressTapsUntil = performance.now() + 500;
+    if (this.gesture?.kind === 'draw') {
+      this.gesture.node.destroy();
+      this.gesture.label.destroy();
+      this.connection().setDrawing(null);
+    }
+    this.gesture = undefined;
+    if (this.stage.isDragging()) this.stage.stopDrag();
+    this.cancellingDrag = true;
+    try {
+      this.tokenNodes.forEach((node) => node.isDragging() && node.stopDrag());
+    } finally {
+      this.cancellingDrag = false;
+    }
+    if (this.backgroundNode?.isDragging()) this.backgroundNode.stopDrag();
+    this.strokeNodes.forEach((node) => node.isDragging() && node.stopDrag());
   }
 }
 
