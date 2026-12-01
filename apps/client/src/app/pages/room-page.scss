@@ -437,6 +437,24 @@ button.initiative-button {
   color: #1d4fa8;
 }
 
+.cancel-gesture {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  min-height: 3rem;
+  padding: 0.6rem 1.4rem;
+  border: none;
+  border-radius: 999px;
+  background: #b3261e;
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.05rem;
+  box-shadow: var(--shadow);
+  touch-action: none;
+}
+
 .fog-note {
   position: absolute;
   top: 3.5rem;

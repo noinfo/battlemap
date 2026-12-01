@@ -146,6 +146,9 @@ export class RoomPage implements OnDestroy {
   };
   readonly hint = computed(() => {
     const tool = this.tool();
+    if (this.board()?.gestureInProgress()) {
+      return 'Lift to apply · tap “Cancel” (or press Esc) to throw it away';
+    }
     if (tool === 'fog') {
       if (!this.connection()?.fogEnabled()) {
         return 'Fog hides the map from the players until you reveal parts of it';
@@ -458,6 +461,11 @@ export class RoomPage implements OnDestroy {
     const conn = this.connection();
     const target = event.target as HTMLElement | null;
     if (!conn || target?.closest('input, textarea, select')) return;
+    if (event.key === 'Escape' && this.board()?.gestureInProgress()) {
+      event.preventDefault();
+      this.board()?.cancelGesture();
+      return;
+    }
     if (!(event.ctrlKey || event.metaKey || event.altKey)) {
       // Ctrl +/− stays the browser's own page zoom.
       const board = this.board();

@@ -407,6 +407,19 @@
         />
       </div>
 
+      @if (board()?.gestureInProgress()) {
+        <!-- Tap with a second finger while the first is still on the map (or press Esc). -->
+        <button
+          type="button"
+          class="cancel-gesture"
+          title="Throw away what you’re drawing or revealing right now (Esc)"
+          (pointerdown)="$event.preventDefault(); board()?.cancelGesture()"
+          (click)="board()?.cancelGesture()"
+        >
+          ✕ Cancel
+        </button>
+      }
+
       @if (!conn.isGm() && conn.fogEnabled() && conn.fog().length === 0) {
         <div class="fog-note" role="status">
           <app-icon name="fog" /> The map is still covered – the GM reveals it when it’s time.

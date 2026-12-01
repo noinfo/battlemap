@@ -197,6 +197,32 @@ export class Board {
       }
     | undefined;
 
+  /** A drawing or fog mark is in progress and can still be cancelled (see `cancelGesture`). */
+  readonly gestureInProgress = signal(false);
+  /** Pointer that started the current gesture. */
+  private gesturePointerId: number | undefined;
+
+  private setGesture(gesture: Board['gesture'], pointerId?: number): void {
+    this.gesture = gesture;
+    this.gesturePointerId = gesture ? pointerId : undefined;
+    this.gestureInProgress.set(gesture !== undefined && gesture.kind !== 'erase');
+  }
+
+  /** Esc or the "Cancel" button: throw away the drawing or fog mark in progress. */
+  cancelGesture(): void {
+    const gesture = this.gesture;
+    if (!gesture || gesture.kind === 'erase') return;
+    this.setGesture(undefined);
+    gesture.node.destroy();
+    if (gesture.kind === 'draw') {
+      gesture.label.destroy();
+      this.connection().setDrawing(null);
+      this.drawLayer.batchDraw();
+    } else {
+      this.fogLayer.batchDraw();
+    }
+  }
+
   /**
    * Tokens players can't see: fog is on and no part of the token is revealed. Players always
    * see their own tokens; the GM sees everything unless previewing the players' view.
@@ -249,7 +275,13 @@ export class Board {
         this.stage.size({ width: el.clientWidth, height: el.clientHeight });
       });
       resize.observe(el);
-      const endGesture = () => this.endGesture();
+      // Only the finger (or mouse button) that started a gesture ends it – a second finger
+      // tapping "Cancel" must not apply it first.
+      const endGesture = (e: PointerEvent) => {
+        if (this.gesturePointerId === undefined || e.pointerId === this.gesturePointerId) {
+          this.endGesture();
+        }
+      };
       window.addEventListener('pointerup', endGesture);
       window.addEventListener('pointercancel', endGesture);
       destroyRef.onDestroy(() => {
@@ -775,14 +807,14 @@ export class Board {
         const node = createDrawingNode(drawing);
         const label = createMeasureLabel();
         this.liveGroup.add(node, label);
-        this.gesture = { kind: 'draw', drawing, node, label, lastBroadcast: 0 };
+        this.setGesture({ kind: 'draw', drawing, node, label, lastBroadcast: 0 }, e.evt.pointerId);
       } else if (tool === 'erase') {
         const pos = this.stage.getPointerPosition();
         if (!pos) return;
-        this.gesture = { kind: 'erase', last: pos };
+        this.setGesture({ kind: 'erase', last: pos }, e.evt.pointerId);
         this.eraseAt(pos);
       } else if (tool === 'fog') {
-        this.startFog();
+        this.startFog(e.evt.pointerId);
       }
     });
 
@@ -865,7 +897,7 @@ export class Board {
   private endGesture(): void {
     if (this.textEdit && this.tool() !== 'draw') this.commitText();
     const gesture = this.gesture;
-    this.gesture = undefined;
+    this.setGesture(undefined);
     if (gesture?.kind === 'fog') {
       this.endFog(gesture);
       return;
@@ -925,7 +957,7 @@ export class Board {
     return shape !== 'free' && this.snap() ? snapToGrid(pos) : pos;
   }
 
-  private startFog(): void {
+  private startFog(pointerId: number): void {
     const conn = this.connection();
     if (!conn.isGm() || !conn.fogEnabled() || this.alignMode()) return;
     const shape = this.fogShape();
@@ -940,7 +972,7 @@ export class Board {
     const node = createFogNode(mark);
     this.fogLayer.add(node);
     this.fogLayer.batchDraw();
-    this.gesture = { kind: 'fog', mark, node };
+    this.setGesture({ kind: 'fog', mark, node }, pointerId);
   }
 
   private continueFog(gesture: Extract<NonNullable<Board['gesture']>, { kind: 'fog' }>): void {
@@ -1276,17 +1308,9 @@ export class Board {
   private cancelForPinch(): void {
     this.stopAnimation();
     this.suppressTapsUntil = performance.now() + 500;
-    if (this.gesture?.kind === 'draw') {
-      this.gesture.node.destroy();
-      this.gesture.label.destroy();
-      this.connection().setDrawing(null);
-    }
-    if (this.gesture?.kind === 'fog') {
-      this.gesture.node.destroy();
-      this.fogLayer.batchDraw();
-    }
+    this.cancelGesture();
     this.brushRing.visible(false);
-    this.gesture = undefined;
+    this.setGesture(undefined);
     if (this.stage.isDragging()) this.stage.stopDrag();
     this.cancellingDrag = true;
     try {

@@ -76,6 +76,8 @@ Some players aren't very technical and have no time to learn a new tool. Every f
    - **Reveal / Hide** with a freeform **brush** (half a square, one square, two squares; a dashed outline shows its
      size under the pointer), a **rectangle** (corner to corner) or a **circle** (from the centre); shapes snap to
      the grid unless "Snap" is off. Later marks win, so re-hiding inside a revealed room works.
+   - **Cancel while still holding:** a red "✕ Cancel" button appears on the map during a reveal/hide (and while drawing
+     a line or shape); tap it with a second finger, or press Esc, and nothing is applied. Undo works afterwards.
    - **Reveal all**, **Cover all**, **Fog off** (what was revealed is kept for switching it on again) – all undoable.
    - **See as players**: the GM sees solid fog and hidden tokens exactly like the players.
    - **Tokens (and their name plates) under the fog are hidden from players**: a token stays visible if any part of
