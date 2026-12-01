@@ -190,10 +190,7 @@ export class RoomConnection {
     this.provider.on('sync', (isSynced) => {
       this.synced.set(isSynced);
       // Register (or update) ourselves in the room's player list once we have the room state.
-      if (isSynced) {
-        this.setUpNewRoom();
-        this.registerPlayer();
-      }
+      if (isSynced) this.registerPlayer();
     });
 
     this.observeMap(this.tokensMap, (values) => this.allTokens.set(values));
@@ -286,27 +283,6 @@ export class RoomConnection {
     const update = () => set([...map.values()]);
     map.observe(update);
     update();
-  }
-
-  /**
-   * A brand-new room: store its first map with fog on, like every new map (D15). Old rooms
-   * without stored scenes keep their map as it was – they have content or settings.
-   */
-  private setUpNewRoom(): void {
-    const empty = [
-      this.scenesMap,
-      this.tokensMap,
-      this.strokesMap,
-      this.settingsMap,
-      this.initiativeMap,
-      this.fogMap,
-    ].every((map) => map.size === 0);
-    if (!empty) return;
-    // Not part of undo history. Two first visitors at once write the same value – harmless.
-    this.doc.transact(
-      () => this.scenesMap.set(DEFAULT_SCENE_ID, { ...defaultScene(), fog: true }),
-      'system',
-    );
   }
 
   private registerPlayer(): void {
@@ -627,7 +603,7 @@ export class RoomConnection {
 
   /** Switch fog on (the whole map covered, apart from earlier marks) or off; undoable. */
   setFogEnabled(on: boolean): void {
-    this.updateScene(this.viewSceneId(), { fog: on || undefined });
+    this.updateScene(this.viewSceneId(), { fog: on });
   }
 
   /** Cover the whole shown map again (removes its marks; undoable). */
@@ -673,6 +649,8 @@ export class RoomConnection {
       const current = this.scenesMap.get(id) ?? this.scenes().find((s) => s.id === id);
       if (!current) return;
       const merged: Partial<Scene> & { id: string } = { ...current, ...changes, id };
+      // A map that gets its first picture starts covered, unless the GM decided about fog.
+      if (changes.background && !current.background && merged.fog === undefined) merged.fog = true;
       for (const key of Object.keys(merged) as (keyof Scene)[]) {
         if (merged[key] === undefined) delete merged[key];
       }
@@ -680,7 +658,7 @@ export class RoomConnection {
     });
   }
 
-  /** GM: new scene (empty grid or with a picture), covered by fog. Returns its id. */
+  /** GM: new scene (empty grid or with a picture – that one starts covered by fog). Returns its id. */
   createScene(init: Partial<Omit<Scene, 'id' | 'createdAt'>> = {}): string {
     const id = randomId();
     const name = init.name?.trim() || `Map ${this.scenes().length + 1}`;
@@ -689,7 +667,8 @@ export class RoomConnection {
       this.scenesMap.set(
         id,
         sanitizeScene({
-          fog: true, // players see nothing until the GM reveals it
+          // A map picture stays hidden until the GM reveals it; an empty grid has nothing to hide.
+          ...(init.background ? { fog: true } : {}),
           ...init,
           id,
           name,

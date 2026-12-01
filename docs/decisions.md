@@ -133,8 +133,9 @@ On the iPad, pinching was too sensitive: you overshot in both directions and nev
 - Drawn on its own Konva layer between tokens and drawings (reveal = `destination-out`). The GM's see-through look is
   CSS opacity on that layer's canvas, because Konva's layer opacity would also weaken the cut-outs. The live previews
   moved into a group on the drawing layer to stay within Konva's recommended 5 layers.
-- New maps start covered (`createScene` sets `fog: true`; a brand-new room stores its first map with fog on at the
-  first sync). Revealing everything is one click, while showing a prepared map by accident can't be taken back.
-  Old rooms whose default map was never stored keep it uncovered, so running games aren't blacked out.
+- Maps with something to hide start covered: when a scene gets its first picture and the GM hasn't decided about fog
+  yet (`fog` missing), it is set to `true` (T2.2 will do the same for GM terrain under the fog). Revealing everything
+  is one click, while showing a prepared map by accident can't be taken back. Empty grids stay uncovered. "Fog off"
+  stores `fog: false`, so it isn't switched on again behind the GM's back. Existing maps aren't changed.
 - Hiding tokens is plain geometry in `packages/shared/src/fog.ts` (3×3 sample points per square, bounding-box
   pre-check), unit-tested, no canvas needed. Still client-side only (D1).

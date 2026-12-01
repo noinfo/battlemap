@@ -42,7 +42,10 @@ export interface Scene {
   grid: GridSize;
   background?: SceneBackground;
   gridStyle?: GridStyle;
-  /** Fog of war switched on (marks live in the `fog` map). Missing = off. */
+  /**
+   * Fog of war (marks live in the `fog` map). Missing = off and never chosen: fog switches on
+   * by itself once the map gets a picture (D15). `false` = the GM switched it off.
+   */
   fog?: boolean;
 }
 
@@ -99,7 +102,7 @@ export function sanitizeScene(raw: Partial<Scene> & { id: string }): Scene {
       opacity: finite(style.opacity) ? Math.min(1, Math.max(0, style.opacity)) : 1,
     };
   }
-  if (raw.fog === true) scene.fog = true;
+  if (typeof raw.fog === 'boolean') scene.fog = raw.fog;
   return scene;
 }
 

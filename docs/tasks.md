@@ -74,7 +74,7 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 - [ ] T2.2 **(priority 2)** GM drawing layer choice (under / above fog) (needs T2.5)
 - [x] T2.3 Initiative tracker: drag & drop list (mouse + touch), add all/single tokens or free text, start/next/previous with round counter, tap to give the turn, gold ring on the map, toolbar shows whose turn it is; editable by everyone, undoable
 - [ ] T2.4 **(priority 4)** Movement paths: capture squares while dragging, render for all, clear on next turn (fallback: next move / manual)
-- [x] T2.5 Fog of war (D15): per scene; new maps (and a new room's first map) start covered, players see a note until something is revealed; maps without fog get "Cover map with fog"; GM-only Fog tool with Reveal / Hide, freeform brush (3 sizes, outline under the pointer), rectangle and circle (snap toggle), Reveal all / Cover all / Fog off (all undoable, with toasts), "See as players" preview; GM sees it see-through, players solid; tokens with no revealed part are hidden from players (own tokens always visible)
+- [x] T2.5 Fog of war (D15): per scene; maps start covered once they get a picture (empty grids don't; "Fog off" is remembered), players see a note until something is revealed; maps without fog get "Cover map with fog"; GM-only Fog tool with Reveal / Hide, freeform brush (3 sizes, outline under the pointer), rectangle and circle (snap toggle), Reveal all / Cover all / Fog off (all undoable, with toasts), "See as players" preview; GM sees it see-through, players solid; tokens with no revealed part are hidden from players (own tokens always visible)
 - [ ] T2.6 _(later)_ Handouts: upload, reveal to all, viewer
 
 ## Phase 3 – Phone controller _(later)_

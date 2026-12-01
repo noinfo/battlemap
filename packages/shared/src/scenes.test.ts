@@ -82,3 +82,10 @@ test('grid style: default without picture, softer with picture, explicit wins', 
   const explicit = sanitizeScene({ id: 'c', gridStyle: { color: '#fff', opacity: 3 } });
   assert.deepEqual(gridStyleOf(explicit), { color: '#fff', opacity: 1 });
 });
+
+test('fog choice is kept: on, off, or not decided yet', () => {
+  const base = { id: 'x', name: 'Cave', createdAt: 1 };
+  assert.equal(sanitizeScene({ ...base, fog: true }).fog, true);
+  assert.equal(sanitizeScene({ ...base, fog: false }).fog, false);
+  assert.equal(sanitizeScene(base).fog, undefined);
+});
