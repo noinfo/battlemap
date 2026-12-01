@@ -407,6 +407,12 @@
         />
       </div>
 
+      @if (!conn.isGm() && conn.fogEnabled() && conn.fog().length === 0) {
+        <div class="fog-note" role="status">
+          <app-icon name="fog" /> The map is still covered – the GM reveals it when it’s time.
+        </div>
+      }
+
       @if (conn.isPreviewing()) {
         <div class="preview-banner" role="status">
           <app-icon name="eye" />

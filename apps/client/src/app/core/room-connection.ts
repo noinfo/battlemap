@@ -190,7 +190,10 @@ export class RoomConnection {
     this.provider.on('sync', (isSynced) => {
       this.synced.set(isSynced);
       // Register (or update) ourselves in the room's player list once we have the room state.
-      if (isSynced) this.registerPlayer();
+      if (isSynced) {
+        this.setUpNewRoom();
+        this.registerPlayer();
+      }
     });
 
     this.observeMap(this.tokensMap, (values) => this.allTokens.set(values));
@@ -283,6 +286,27 @@ export class RoomConnection {
     const update = () => set([...map.values()]);
     map.observe(update);
     update();
+  }
+
+  /**
+   * A brand-new room: store its first map with fog on, like every new map (D15). Old rooms
+   * without stored scenes keep their map as it was – they have content or settings.
+   */
+  private setUpNewRoom(): void {
+    const empty = [
+      this.scenesMap,
+      this.tokensMap,
+      this.strokesMap,
+      this.settingsMap,
+      this.initiativeMap,
+      this.fogMap,
+    ].every((map) => map.size === 0);
+    if (!empty) return;
+    // Not part of undo history. Two first visitors at once write the same value – harmless.
+    this.doc.transact(
+      () => this.scenesMap.set(DEFAULT_SCENE_ID, { ...defaultScene(), fog: true }),
+      'system',
+    );
   }
 
   private registerPlayer(): void {
@@ -656,7 +680,7 @@ export class RoomConnection {
     });
   }
 
-  /** GM: new scene (empty grid or with a picture). Returns its id. */
+  /** GM: new scene (empty grid or with a picture), covered by fog. Returns its id. */
   createScene(init: Partial<Omit<Scene, 'id' | 'createdAt'>> = {}): string {
     const id = randomId();
     const name = init.name?.trim() || `Map ${this.scenes().length + 1}`;
@@ -664,7 +688,14 @@ export class RoomConnection {
       this.materializeScenes();
       this.scenesMap.set(
         id,
-        sanitizeScene({ ...init, id, name, createdAt: Date.now(), grid: init.grid ?? this.grid() }),
+        sanitizeScene({
+          fog: true, // players see nothing until the GM reveals it
+          ...init,
+          id,
+          name,
+          createdAt: Date.now(),
+          grid: init.grid ?? this.grid(),
+        }),
       );
     });
     return id;

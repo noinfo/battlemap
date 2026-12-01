@@ -68,7 +68,10 @@ Some players aren't very technical and have no time to learn a new tool. Every f
    - **Ownership outline** (only while a token is picked up / being dragged, as a subtle hint): green = your token, red dashed = someone else's. At rest all tokens have a plain white outline. Explained in the hint bar.
 5. **Fog of war**: a solid-colour overlay. The GM sees it translucent and players see it opaque. There is no
    line-of-sight logic.
-   - Per scene and **off by default**; the GM's **Fog** tool (GM only) offers "Cover map with fog" to switch it on.
+   - Per scene. **New maps start covered** (a new room's first map too) – showing something by accident is worse than
+     waiting a second for the GM to reveal it. Players then see a short note that the GM will reveal the map. Rooms
+     from before fog keep their maps uncovered. The GM's **Fog** tool (GM only) offers "Cover map with fog" for
+     maps without fog.
    - **Reveal / Hide** with a freeform **brush** (half a square, one square, two squares; a dashed outline shows its
      size under the pointer), a **rectangle** (corner to corner) or a **circle** (from the centre); shapes snap to
      the grid unless "Snap" is off. Later marks win, so re-hiding inside a revealed room works.
