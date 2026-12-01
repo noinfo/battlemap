@@ -8,12 +8,3 @@ export function randomId(length = 12): string {
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
 }
-
-/** Human-friendly room ids like "brave-otter-4821". */
-export function randomRoomId(): string {
-  const adjectives = ['brave', 'quiet', 'swift', 'clever', 'misty', 'golden', 'hidden', 'wild'];
-  const nouns = ['otter', 'dragon', 'tavern', 'goblin', 'tower', 'raven', 'dungeon', 'griffin'];
-  const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)]!;
-  const number = Math.floor(1000 + Math.random() * 9000);
-  return `${pick(adjectives)}-${pick(nouns)}-${number}`;
-}

@@ -1,8 +1,21 @@
-import { Component, inject, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  type OnDestroy,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { isValidRoomId } from '@battlemap/shared';
+import { normalizeRoomName, randomRoomName, roomNameProblem } from '@battlemap/shared';
+import { ApiService } from '../core/api';
 import { IdentityService } from '../core/identity.service';
-import { randomRoomId } from '../core/ids';
+
+/** Result of the "is this room name still free?" check while creating a room. */
+type NameStatus = 'idle' | 'checking' | 'free' | 'taken' | 'unknown';
+
+const CHECK_DELAY_MS = 300;
 
 @Component({
   selector: 'app-home-page',
@@ -41,7 +54,73 @@ import { randomRoomId } from '../core/ids';
       <section class="card">
         <h2>Start a new table</h2>
         <p class="hint">Creates a new room. Share its link with your players.</p>
-        <button type="button" class="primary" (click)="createRoom()">Create a room</button>
+        @if (!creating()) {
+          <button type="button" class="primary" (click)="startCreate()">Create a room</button>
+        } @else {
+          <form (submit)="$event.preventDefault(); createRoom()">
+            <label for="new-room-name">Room name</label>
+            <div class="row">
+              <input
+                #newRoomInput
+                id="new-room-name"
+                [value]="newName()"
+                (input)="onNewNameInput($any($event.target).value)"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                maxlength="64"
+                aria-describedby="new-room-status"
+              />
+              <button
+                type="button"
+                class="suggest"
+                (click)="suggestName()"
+                title="Suggest another random name"
+                aria-label="Suggest another random name"
+              >
+                🎲 <span class="label">Other name</span>
+              </button>
+            </div>
+            <p class="hint small">
+              Keep the suggestion or type your own. Letters, numbers and dashes; spaces become
+              dashes.
+            </p>
+            <div id="new-room-status" aria-live="polite">
+              @if (newNameProblem(); as problem) {
+                <p class="status bad">{{ problem }}</p>
+              } @else {
+                <p class="link">
+                  Link:
+                  <span
+                    >{{ host }}/r/<strong>{{ newRoomId() }}</strong></span
+                  >
+                </p>
+                @switch (nameStatus()) {
+                  @case ('checking') {
+                    <p class="status">Checking whether the name is free…</p>
+                  }
+                  @case ('free') {
+                    <p class="status good">✓ This name is free.</p>
+                  }
+                  @case ('taken') {
+                    <p class="status bad">
+                      ✗ This name is already taken. Please choose another one.
+                    </p>
+                  }
+                  @case ('unknown') {
+                    <p class="status">
+                      Couldn't check the name right now. You can still create the room.
+                    </p>
+                  }
+                }
+              }
+            </div>
+            <div class="actions">
+              <button type="button" (click)="cancelCreate()">Cancel</button>
+              <button type="submit" class="primary" [disabled]="!canCreate()">Create room</button>
+            </div>
+          </form>
+        }
       </section>
 
       <section class="card">
@@ -54,7 +133,7 @@ import { randomRoomId } from '../core/ids';
               id="room-id"
               [value]="roomId()"
               (input)="roomId.set($any($event.target).value)"
-              placeholder="e.g. brave-otter-4821"
+              placeholder="e.g. brave-owlbear-4821"
               autocomplete="off"
               autocapitalize="off"
             />
@@ -148,31 +227,176 @@ import { randomRoomId } from '../core/ids';
       color: var(--danger);
       margin: 0.5rem 0 0;
     }
+    .hint.small {
+      font-size: 0.85rem;
+      margin: 0.35rem 0 0;
+    }
+    .link {
+      margin: 0.6rem 0 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .link strong {
+      color: var(--text);
+    }
+    .status {
+      margin: 0.25rem 0 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .status.good {
+      color: #1b7a33;
+    }
+    .status.bad {
+      color: var(--danger);
+    }
+    .suggest {
+      white-space: nowrap;
+    }
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      margin-top: 0.9rem;
+    }
+    @media (max-width: 400px) {
+      .suggest .label {
+        display: none;
+      }
+    }
   `,
 })
-export class HomePage {
+export class HomePage implements OnDestroy {
   private readonly router = inject(Router);
+  private readonly api = inject(ApiService);
   private readonly identities = inject(IdentityService);
   readonly recentRooms = signal(this.identities.recentRooms());
   readonly roomId = signal('');
   readonly error = signal('');
+
+  /* ---------- Create a room ---------- */
+
+  readonly host = location.host;
+  readonly creating = signal(false);
+  readonly newName = signal('');
+  readonly newRoomId = computed(() => normalizeRoomName(this.newName()));
+  readonly newNameProblem = computed(() => roomNameProblem(this.newName()));
+  readonly nameStatus = signal<NameStatus>('idle');
+  private readonly submitting = signal(false);
+  readonly canCreate = computed(
+    () => !this.newNameProblem() && this.nameStatus() !== 'taken' && !this.submitting(),
+  );
+  private readonly newRoomInput = viewChild<ElementRef<HTMLInputElement>>('newRoomInput');
+  private checkTimer: ReturnType<typeof setTimeout> | undefined;
+  private checkAbort: AbortController | undefined;
+
+  ngOnDestroy(): void {
+    this.cancelCheck();
+  }
 
   removeRoom(roomId: string): void {
     this.identities.removeRecentRoom(roomId);
     this.recentRooms.set(this.identities.recentRooms());
   }
 
-  createRoom(): void {
-    void this.router.navigate(['/r', randomRoomId()]);
+  startCreate(): void {
+    this.creating.set(true);
+    void this.suggestName();
+    // Focus the field so your own name can be typed straight away (desktop; iPads keep the
+    // keyboard closed until the field is tapped).
+    setTimeout(() => {
+      const input = this.newRoomInput()?.nativeElement;
+      input?.focus();
+      input?.select();
+    });
   }
 
+  cancelCreate(): void {
+    this.cancelCheck();
+    this.creating.set(false);
+    this.nameStatus.set('idle');
+  }
+
+  /** Fills in a random name that isn't taken yet (tries a few times; clashes are very rare). */
+  async suggestName(): Promise<void> {
+    this.cancelCheck();
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const name = randomRoomName();
+      this.newName.set(name);
+      if (await this.check(name, 0)) return;
+      if (this.newName() !== name) return; // the user started typing meanwhile
+    }
+  }
+
+  onNewNameInput(value: string): void {
+    this.newName.set(value);
+    void this.check(value, CHECK_DELAY_MS);
+  }
+
+  async createRoom(): Promise<void> {
+    if (!this.canCreate()) return;
+    const id = this.newRoomId();
+    this.submitting.set(true);
+    try {
+      // Check once more right before creating: someone else may have taken it meanwhile.
+      const free = await this.check(this.newName(), 0);
+      if (!free && this.nameStatus() === 'taken') return;
+      void this.router.navigate(['/r', id]);
+    } finally {
+      this.submitting.set(false);
+    }
+  }
+
+  /**
+   * Checks after a short pause whether the typed name is free and updates nameStatus.
+   * Resolves true if it is free; false if taken, invalid, superseded by newer typing, or
+   * the server couldn't be asked ('unknown', which still allows creating).
+   */
+  private async check(name: string, delayMs: number): Promise<boolean> {
+    this.cancelCheck();
+    if (roomNameProblem(name)) {
+      this.nameStatus.set('idle');
+      return false;
+    }
+    const id = normalizeRoomName(name);
+    this.nameStatus.set('checking');
+    const abort = new AbortController();
+    this.checkAbort = abort;
+    if (delayMs > 0) {
+      await new Promise<void>((resolve) => {
+        this.checkTimer = setTimeout(resolve, delayMs);
+        abort.signal.addEventListener('abort', () => resolve(), { once: true });
+      });
+      if (abort.signal.aborted) return false;
+    }
+    try {
+      const exists = await this.api.roomExists(id, abort.signal);
+      if (abort.signal.aborted) return false;
+      this.nameStatus.set(exists ? 'taken' : 'free');
+      return !exists;
+    } catch {
+      if (abort.signal.aborted) return false;
+      this.nameStatus.set('unknown');
+      return false;
+    }
+  }
+
+  private cancelCheck(): void {
+    clearTimeout(this.checkTimer);
+    this.checkAbort?.abort();
+    this.checkAbort = undefined;
+  }
+
+  /* ---------- Join a room ---------- */
+
   joinRoom(): void {
-    const id = this.roomId().trim().toLowerCase();
-    if (!isValidRoomId(id)) {
-      this.error.set('Room names use only letters, numbers and dashes, e.g. brave-otter-4821.');
+    const problem = roomNameProblem(this.roomId());
+    if (problem) {
+      this.error.set(`${problem} For example: brave-owlbear-4821.`);
       return;
     }
     this.error.set('');
-    void this.router.navigate(['/r', id]);
+    void this.router.navigate(['/r', normalizeRoomName(this.roomId())]);
   }
 }

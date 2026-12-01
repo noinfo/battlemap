@@ -10,7 +10,7 @@ import { createStaticHandler } from './static-files.js';
 const store = new DocStore(config.dataDir);
 const rooms = new RoomRegistry(store, config);
 const serveStatic = createStaticHandler(config.clientDir);
-const handleApi = createApiHandler(config.dataDir);
+const handleApi = createApiHandler(config.dataDir, { isRoomLoaded: (id) => rooms.has(id) });
 
 const server = http.createServer((req, res) => {
   if (req.url === '/healthz') {

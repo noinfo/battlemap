@@ -24,6 +24,11 @@ export class RoomRegistry {
     return room;
   }
 
+  /** Whether the room is open right now (it may not be saved to disk yet). */
+  has(roomId: string): boolean {
+    return this.rooms.has(roomId);
+  }
+
   /** Writes every loaded room to disk (used on shutdown). */
   async flushAll(): Promise<void> {
     await Promise.all([...this.rooms.values()].map((room) => room.flush()));

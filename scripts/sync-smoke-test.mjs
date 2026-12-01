@@ -114,6 +114,14 @@ try {
   );
   c.provider.destroy();
 
+  // Room name check used when creating a room.
+  const status = async (id) =>
+    (await (await fetch(`http://127.0.0.1:${PORT}/api/rooms/${id}`)).json()).exists;
+  if (!(await status('test-room'))) throw new Error('test-room should exist');
+  console.log('  ✓ existing room name reported as taken');
+  if (await status('brave-owlbear-1234')) throw new Error('unused room should be free');
+  console.log('  ✓ unused room name reported as free');
+
   // Invalid room ids are rejected.
   const bad = new WebSocket(`ws://127.0.0.1:${PORT}/yjs/..%2Fetc`);
   await new Promise((r) => bad.on('error', r).on('unexpected-response', r));

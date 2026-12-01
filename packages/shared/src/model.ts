@@ -154,6 +154,11 @@ export const UPLOADS_PATH = '/uploads';
 
 export const GM_PASSWORD_MIN_LENGTH = 4;
 
+/** GET /api/rooms/<room>: whether a room with this name exists already. */
+export interface RoomStatusResponse {
+  exists: boolean;
+}
+
 export interface GmStatusResponse {
   hasPassword: boolean;
 }

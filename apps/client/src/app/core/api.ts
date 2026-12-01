@@ -8,6 +8,7 @@ import {
   type GmRequest,
   type GmStatusResponse,
   type ImageUploadResponse,
+  type RoomStatusResponse,
 } from '@battlemap/shared';
 
 export type GmResult = { ok: true } | { ok: false; error: GmErrorCode | 'network' };
@@ -17,6 +18,13 @@ const GM_FLAG_KEY = (roomId: string) => `battlemap:gm:${roomId}`;
 /** Talks to the server's small HTTP API (GM password, image uploads). */
 @Injectable({ providedIn: 'root' })
 export class ApiService {
+  /** Whether a room with this (valid) id exists already. Throws if the server can't be asked. */
+  async roomExists(roomId: string, signal?: AbortSignal): Promise<boolean> {
+    const res = await fetch(`${API_PATH}/rooms/${roomId}`, { signal });
+    if (!res.ok) throw new Error(`Room check failed: ${res.status}`);
+    return ((await res.json()) as RoomStatusResponse).exists;
+  }
+
   async gmStatus(roomId: string): Promise<GmStatusResponse> {
     const res = await fetch(`${API_PATH}/rooms/${roomId}/gm`);
     if (!res.ok) throw new Error(`GM status failed: ${res.status}`);

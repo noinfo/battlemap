@@ -25,6 +25,7 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 
 - **GM**: identified by a separate **GM password** (the first GM in a room sets it; see D9). Can do everything, including managing maps/scenes, uploading backgrounds, aligning the grid, editing the fog, adding enemies, and managing handouts.
 - **Player**: joins by link with a name and owns one or more tokens (character, familiar, summons…).
+- **Creating a room:** "Create a room" suggests a fantasy name that is easy to spell aloud (e.g. `brave-owlbear-4821`); the GM can keep it, roll another, or type their own (spaces become dashes, umlauts are spelled out). The start page checks while typing whether the name is still free.
 - **Switching rooms:** a "Leave room" button returns to the start page, which lists the rooms joined on this device (with the name used there). Reopening one rejoins as the same player; removing it from the list doesn't delete the room.
 - Ownership is advisory only. Moving someone else's token is allowed but shows an unobtrusive warning, so players can stand in for someone who is away.
 

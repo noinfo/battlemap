@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   API_PATH,
@@ -10,6 +11,7 @@ import {
   type GmRequest,
   type GmStatusResponse,
   type ImageUploadResponse,
+  type RoomStatusResponse,
 } from '@battlemap/shared';
 import { AttemptLimiter, GmStore } from './gm-store.js';
 import { IMAGE_MIME, sniffImageType, UploadStore } from './upload-store.js';
@@ -53,16 +55,40 @@ function clientKey(req: IncomingMessage): string {
 
 /**
  * HTTP API:
+ *   GET  /api/rooms/<room>           → { exists } (name check when creating a room)
  *   GET  /api/rooms/<room>/gm        → { hasPassword }
  *   POST /api/rooms/<room>/gm        { action: 'claim' | 'login', password } → { ok: true } | { error }
  *   POST /api/rooms/<room>/images    raw image body (png/jpeg/webp) → { url }
  *   GET  /uploads/<room>/<file>      uploaded image
  * Returns false if the request is not for the API.
  */
-export function createApiHandler(dataDir: string) {
+export function createApiHandler(
+  dataDir: string,
+  options: { isRoomLoaded?: (roomId: string) => boolean } = {},
+) {
   const gm = new GmStore(dataDir);
   const uploads = new UploadStore(dataDir);
   const limiter = new AttemptLimiter();
+
+  /**
+   * A room exists once anything of it is on disk (document, GM password, pictures) or it is
+   * open right now. Merely opening a room link without joining leaves nothing behind.
+   */
+  function roomExists(roomId: string): boolean {
+    if (options.isRoomLoaded?.(roomId)) return true;
+    const roomsDir = path.join(dataDir, 'rooms');
+    return (
+      fs.existsSync(path.join(roomsDir, `${roomId}.ydoc`)) ||
+      fs.existsSync(path.join(roomsDir, `${roomId}.gm.json`)) ||
+      fs.existsSync(path.join(uploads.uploadsDir, roomId))
+    );
+  }
+
+  function handleRoomStatus(req: IncomingMessage, res: ServerResponse, roomId: string) {
+    if (req.method !== 'GET') throw new HttpError(405, 'method-not-allowed');
+    const body: RoomStatusResponse = { exists: roomExists(roomId) };
+    sendJson(res, 200, body);
+  }
 
   async function handleGm(req: IncomingMessage, res: ServerResponse, roomId: string) {
     if (req.method === 'GET') {
@@ -138,12 +164,18 @@ export function createApiHandler(dataDir: string) {
     const parts = pathname.split('/').filter(Boolean);
     try {
       if (pathname.startsWith(`${API_PATH}/`)) {
-        // /api/rooms/<room>/<resource>
+        // /api/rooms/<room> or /api/rooms/<room>/<resource>
         const [, rooms, roomId, resource] = parts;
-        if (rooms !== 'rooms' || !roomId || !isValidRoomId(roomId) || parts.length !== 4) {
+        if (
+          rooms !== 'rooms' ||
+          !roomId ||
+          !isValidRoomId(roomId) ||
+          (parts.length !== 3 && parts.length !== 4)
+        ) {
           throw new HttpError(404, 'not-found');
         }
-        if (resource === 'gm') await handleGm(req, res, roomId);
+        if (resource === undefined) handleRoomStatus(req, res, roomId);
+        else if (resource === 'gm') await handleGm(req, res, roomId);
         else if (resource === 'images') await handleImageUpload(req, res, roomId);
         else throw new HttpError(404, 'not-found');
         return true;

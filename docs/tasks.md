@@ -1,4 +1,4 @@
-# Battlemap – Task Plan (v0.8, 2026-11-30)
+# Battlemap – Task Plan (v0.9, 2026-12-01)
 
 See `docs/decisions.md` for the decisions behind the stack. Mirrored in the claude.ai project as `plan/tasks.md`.
 Live: https://battlemap.noinfo.de · Legend: `[x]` done · `[ ]` open · `[~]` partly done · _(later)_ deferred
@@ -45,6 +45,7 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 
 - [x] T1.1 Rooms: create room, player link, GM password (first GM sets it, others log in; scrypt hash, rate-limited; remembered per device); players join with name and colour
 - [x] T1.1a _(added)_ Leave room button; recent rooms on the start page (rejoin as same player, remove from list)
+- [x] T1.1b _(added)_ Room name when creating: editable suggestion with fantasy words that are easy to spell aloud (elf, dwarf, owlbear, bugbear, halfling …), "Other name" dice, live check whether the name is free (`GET /api/rooms/<room>`), checked again right before creating
 - [x] T1.2 Real-time sync + robust rejoin: identity in localStorage, y-websocket auto-reconnect with backoff plus immediate reconnect on tab focus / network back, offline edits merge in (covered by smoke test incl. server restart and group test incl. dropout)
 - [x] T1.3 Server-side persistence of rooms: one Yjs file per room, debounced atomic writes, flushed on shutdown (scenes live in the room document, so they are persisted too)
 - [x] T1.4 Scenes (GM "Scenes" panel): new empty scene or from a map picture, rename, delete with its tokens and drawings (undoable, last scene stays), "Show to everyone"; the GM can open another scene to prepare it in private (banner: "players still see …"); everyone sees the active scene's name in the toolbar
