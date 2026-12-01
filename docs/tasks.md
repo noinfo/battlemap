@@ -14,7 +14,7 @@ Work through these in order:
 
 Alongside: **iPads must work well** (T1.13) – check every new feature with touch on iPad Safari.
 
-**Later (not off the table):** phone controller view (Phase 3), handouts (T2.6, T4.4), linting (T0.4e), coordinate display modes (T1.8b), Phase 4 polish and extras.
+**Later (not off the table):** phone controller view (Phase 3), handouts (T2.6, T4.4), linting (T0.4e), coordinate display modes (T1.8b), Phase 4 polish and extras (incl. the token drawers idea, T4.6).
 
 ## Status at a glance (2026-11-30)
 
@@ -90,6 +90,7 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 - [ ] T4.2 Usability pass: hints, tooltips, first-time guidance; test with a non-technical player
 - [ ] T4.3 Dice roller with shared log (optional)
 - [ ] T4.4 Private handouts
+- [ ] T4.6 _(idea, optional)_ Token drawers: the GM (maybe also players, e.g. for many summons) prepares tokens in a private drawer that others can't see, then puts them on a map quickly when needed
 
 ## Phase 5 – Reality check
 
