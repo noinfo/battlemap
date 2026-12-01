@@ -8,7 +8,7 @@ Live: https://battlemap.noinfo.de · Legend: `[x]` done · `[ ]` open · `[~]` p
 Work through these in order:
 
 1. ~~**Scenes & maps:** T0.3b data model with scenes → T1.4 scenes → T1.6 background upload → T1.7 grid alignment to the image~~ ✅ done 2026-11-30
-2. **Fog of war:** T2.5 fog → T2.2 GM drawing layer under/above fog
+2. **Fog of war:** ~~T2.5 fog~~ ✅ 2026-12-01 → T2.2 GM drawing layer under/above fog
 3. **Ping:** T1.12 ping/pointer with fade-out
 4. **Movement paths:** T2.4 paths, cleared on next turn
 
@@ -31,7 +31,7 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 - [~] T0.3 Data model as Yjs document structure
   - [x] T0.3a Tokens, strokes, players, settings (grid size), initiative; awareness for presence, live drags, live drawing. Persistence decided: one Yjs file per room (D7); uploads content-addressed per room (D10)
   - [x] T0.3b Scenes: `scenes` map (name, map size, background picture, grid look), `sceneId` on tokens and drawings, active scene in settings; rooms without stored scenes have the default scene "Map 1" (D13)
-  - [ ] T0.3c FogMask, Path; ping in awareness (Handout later) – with priorities 2–4
+  - [~] T0.3c Fog marks (`fog` map, D15) done; Path; ping in awareness (Handout later) – with priorities 3–4
 - [x] T0.4a Project scaffold: npm workspaces (`packages/shared`, `apps/server`, `apps/client`), strict TS, Prettier
 - [x] T0.4b Deployment for Uberspace: CI builds a self-contained release to the `deploy` branch; supervisord service + `update.sh` (`docs/deploy-uberspace.md`, D8)
 - [x] T0.4c CI: build, format check, unit tests, sync smoke test against the release bundle
@@ -74,7 +74,7 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 - [ ] T2.2 **(priority 2)** GM drawing layer choice (under / above fog) (needs T2.5)
 - [x] T2.3 Initiative tracker: drag & drop list (mouse + touch), add all/single tokens or free text, start/next/previous with round counter, tap to give the turn, gold ring on the map, toolbar shows whose turn it is; editable by everyone, undoable
 - [ ] T2.4 **(priority 4)** Movement paths: capture squares while dragging, render for all, clear on next turn (fallback: next move / manual)
-- [ ] T2.5 **(priority 2)** Fog of war: solid overlay, GM translucency, reveal/hide brush + rectangle tool; hide tokens under fog in player view (client-side, D1)
+- [x] T2.5 Fog of war (D15): per scene, off until the GM switches it on ("Cover map with fog"); GM-only Fog tool with Reveal / Hide, freeform brush (3 sizes, outline under the pointer), rectangle and circle (snap toggle), Reveal all / Cover all / Fog off (all undoable, with toasts), "See as players" preview; GM sees it see-through, players solid; tokens with no revealed part are hidden from players (own tokens always visible)
 - [ ] T2.6 _(later)_ Handouts: upload, reveal to all, viewer
 
 ## Phase 3 – Phone controller _(later)_

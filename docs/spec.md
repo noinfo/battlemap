@@ -66,7 +66,16 @@ Some players aren't very technical and have no time to learn a new tool. Every f
    - Optional **name plate** on any token (toggle per token).
    - **Duplicate** (token panel): copies a token next to the original with the next free number – Rat → Rat 1 → Rat 2 (initials R1, R2). The copy is selected, so pressing Duplicate again continues the series. Same owner, size, colour and picture.
    - **Ownership outline** (only while a token is picked up / being dragged, as a subtle hint): green = your token, red dashed = someone else's. At rest all tokens have a plain white outline. Explained in the hint bar.
-5. **Fog of war**: a solid-colour overlay. The GM sees it translucent and players see it opaque. The GM uses brush/eraser and rectangle tools for manual reveal and re-hide. There is no line-of-sight logic. **Tokens (and their name plates) under the fog are hidden from players.**
+5. **Fog of war**: a solid-colour overlay. The GM sees it translucent and players see it opaque. There is no
+   line-of-sight logic.
+   - Per scene and **off by default**; the GM's **Fog** tool (GM only) offers "Cover map with fog" to switch it on.
+   - **Reveal / Hide** with a freeform **brush** (half a square, one square, two squares; a dashed outline shows its
+     size under the pointer), a **rectangle** (corner to corner) or a **circle** (from the centre); shapes snap to
+     the grid unless "Snap" is off. Later marks win, so re-hiding inside a revealed room works.
+   - **Reveal all**, **Cover all**, **Fog off** (what was revealed is kept for switching it on again) – all undoable.
+   - **See as players**: the GM sees solid fog and hidden tokens exactly like the players.
+   - **Tokens (and their name plates) under the fog are hidden from players**: a token stays visible if any part of
+     it is revealed. Players always see their own tokens.
 6. **Drawing (above fog)**: everyone draws here (see D11):
    - Shapes: freehand, straight line, rectangle, circle (dragged from the centre). Rectangles and circles can be outline only or filled (see-through, so tokens and the grid stay visible).
    - **Text:** tap the map to write (Enter finishes, Shift+Enter = new line, Esc cancels); tap a text to change it

@@ -1,6 +1,7 @@
 import {
   afterNextRender,
   Component,
+  computed,
   DestroyRef,
   effect,
   ElementRef,
@@ -13,7 +14,13 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  fogChecker,
   gridStyleOf,
+  tokenRevealed,
+  type FogMark,
+  type FogMode,
+  type FogShape,
+  type GridSize,
   TEXT_MAX_LENGTH,
   TEXT_SIZES,
   type SceneBackground,
@@ -23,6 +30,7 @@ import {
 } from '@battlemap/shared';
 import Konva from 'konva';
 import type { RoomConnection } from '../core/room-connection';
+import { createBrushRing, createFogNode, FOG_COLOR, GM_FOG_OPACITY } from './fog-render';
 import { CELL, createGridLayer, LABEL_MARGIN } from './grid-layer';
 import { createDrawingNode, hasSize, measure, snapToGrid, type DrawingLike } from './shapes';
 import { renderTokenContent, setTokenActive } from './token-render';
@@ -38,7 +46,8 @@ import {
   wheelPinchFactor,
 } from './zoom';
 
-export type Tool = 'move' | 'draw' | 'erase';
+/** `fog` is GM only. */
+export type Tool = 'move' | 'draw' | 'erase' | 'fog';
 
 const DRAG_BROADCAST_MS = 50;
 const DRAW_BROADCAST_MS = 60;
@@ -85,6 +94,9 @@ Konva.dragDistance = 4;
     .tool-erase {
       cursor: cell;
     }
+    .tool-fog {
+      cursor: crosshair;
+    }
     .text-mode {
       cursor: text;
     }
@@ -130,6 +142,12 @@ export class Board {
   readonly alignMode = input(false);
   /** Token shown in the token panel. Tap a token to select it, tap empty space to deselect. */
   readonly selectedTokenId = model<string | undefined>(undefined);
+  /** Fog tool (GM): reveal or hide, with brush / rectangle / circle, brush diameter in board px. */
+  readonly fogMode = input<FogMode>('reveal');
+  readonly fogShape = input<FogShape>('free');
+  readonly fogBrush = input(50);
+  /** GM: see the fog (and hidden tokens) exactly like the players do. */
+  readonly fogAsPlayer = input(false);
   /** Emitted after moving a token that belongs to someone else (advisory ownership). */
   readonly movedOthersToken = output<{ ownerName: string | undefined }>();
 
@@ -147,7 +165,11 @@ export class Board {
   private backgroundNode: Konva.Image | undefined;
   private tokenLayer!: Konva.Layer;
   private drawLayer!: Konva.Layer;
-  private liveLayer!: Konva.Layer;
+  private fogLayer!: Konva.Layer;
+  /** Live previews (others' drawings, my shape in progress) on top of the drawings. */
+  private readonly liveGroup = new Konva.Group({ listening: false });
+  /** Fog tool: outline of the brush under the pointer. */
+  private readonly brushRing = createBrushRing();
 
   private readonly tokenNodes = new Map<string, Konva.Group>();
   private readonly strokeNodes = new Map<string, Konva.Shape>();
@@ -168,7 +190,29 @@ export class Board {
         lastBroadcast: number;
       }
     | { kind: 'erase'; last: Konva.Vector2d }
+    | {
+        kind: 'fog';
+        mark: { mode: FogMode; shape: FogShape; points: number[]; width: number };
+        node: Konva.Shape;
+      }
     | undefined;
+
+  /**
+   * Tokens players can't see: fog is on and no part of the token is revealed. Players always
+   * see their own tokens; the GM sees everything unless previewing the players' view.
+   */
+  private readonly fogHiddenTokens = computed(() => {
+    const conn = this.connection();
+    if (!conn.fogEnabled() || (conn.isGm() && !this.fogAsPlayer())) return new Set<string>();
+    const covered = fogChecker(conn.fog());
+    const meId = conn.me.id;
+    return new Set(
+      conn
+        .tokens()
+        .filter((t) => t.ownerId !== meId && !tokenRevealed(t, covered, CELL))
+        .map((t) => t.id),
+    );
+  });
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -185,9 +229,11 @@ export class Board {
       });
       this.tokenLayer = new Konva.Layer();
       this.drawLayer = new Konva.Layer({ listening: false });
-      this.liveLayer = new Konva.Layer({ listening: false });
+      this.fogLayer = new Konva.Layer({ listening: false, visible: false });
       this.backgroundLayer = new Konva.Layer({ listening: false });
-      this.stage.add(this.backgroundLayer, this.tokenLayer, this.drawLayer, this.liveLayer);
+      this.liveGroup.add(this.brushRing);
+      this.drawLayer.add(this.liveGroup);
+      this.stage.add(this.backgroundLayer, this.tokenLayer, this.fogLayer, this.drawLayer);
 
       this.setupZoom();
       const removePinch = this.setupPinchZoom(el);
@@ -239,6 +285,25 @@ export class Board {
       if (this.ready()) untracked(() => this.renderBackground(background));
     });
 
+    // Fog of war of the shown scene (GM: see-through, players: solid).
+    effect(() => {
+      const conn = this.connection();
+      const enabled = conn.fogEnabled();
+      const marks = conn.fog();
+      const grid = conn.grid();
+      const background = conn.scene().background;
+      if (this.ready()) untracked(() => this.renderFog(enabled, marks, grid, background));
+    });
+    effect(() => {
+      const seeThrough = this.connection().isGm() && !this.fogAsPlayer();
+      if (!this.ready()) return;
+      untracked(() => {
+        this.fogLayer.getNativeCanvasElement().style.opacity = seeThrough
+          ? String(GM_FOG_OPACITY)
+          : '1';
+      });
+    });
+
     // Switching scenes: nothing selected, no half-finished gestures.
     effect(() => {
       this.connection().viewSceneId();
@@ -277,6 +342,7 @@ export class Board {
       untracked(() => {
         this.endGesture();
         if (tool !== 'move') this.selectedTokenId.set(undefined);
+        this.updateBrushRing();
       });
     });
 
@@ -285,6 +351,7 @@ export class Board {
       const tokens = this.connection().tokens();
       const selected = this.selectedTokenId();
       this.connection().currentTurnTokenId();
+      this.fogHiddenTokens();
       if (this.ready()) untracked(() => this.reconcileTokens(tokens, selected));
     });
 
@@ -307,6 +374,7 @@ export class Board {
     const seen = new Set<string>();
     const meId = this.connection().me.id;
     const turnTokenId = this.connection().currentTurnTokenId();
+    const hidden = this.fogHiddenTokens();
     for (const token of tokens) {
       seen.add(token.id);
       let node = this.tokenNodes.get(token.id);
@@ -326,6 +394,8 @@ export class Board {
       if (token.id !== this.localDragId && !this.remoteDragIds.has(token.id)) {
         this.settle(token.id);
       }
+      // Under the fog (players): not drawn and can't be tapped.
+      node.visible(!hidden.has(token.id) || token.id === this.localDragId);
     }
     for (const [id, node] of this.tokenNodes) {
       if (!seen.has(id)) {
@@ -333,7 +403,9 @@ export class Board {
         this.tokenNodes.delete(id);
       }
     }
-    if (selectedId && !seen.has(selectedId)) this.selectedTokenId.set(undefined);
+    if (selectedId && (!seen.has(selectedId) || hidden.has(selectedId))) {
+      this.selectedTokenId.set(undefined);
+    }
   }
 
   /** Animate a token node to its stored grid position. */
@@ -474,6 +546,7 @@ export class Board {
         this.drawLayer.add(node);
       }
     }
+    this.liveGroup.moveToTop();
     for (const [id, node] of this.strokeNodes) {
       if (!seen.has(id)) {
         node.destroy();
@@ -648,7 +721,7 @@ export class Board {
         this.remoteLines.get(peer.clientId)?.destroy();
         const preview = createDrawingNode(peer.drawing);
         this.remoteLines.set(peer.clientId, preview);
-        this.liveLayer.add(preview);
+        this.liveGroup.add(preview);
       }
     }
     // A remote drag ended (or its player disconnected): settle on the stored position.
@@ -663,7 +736,7 @@ export class Board {
         setTimeout(() => line.destroy(), 150);
       }
     }
-    this.liveLayer.batchDraw();
+    this.drawLayer.batchDraw();
   }
 
   /* ---------- draw & erase ---------- */
@@ -701,20 +774,31 @@ export class Board {
         };
         const node = createDrawingNode(drawing);
         const label = createMeasureLabel();
-        this.liveLayer.add(node, label);
+        this.liveGroup.add(node, label);
         this.gesture = { kind: 'draw', drawing, node, label, lastBroadcast: 0 };
       } else if (tool === 'erase') {
         const pos = this.stage.getPointerPosition();
         if (!pos) return;
         this.gesture = { kind: 'erase', last: pos };
         this.eraseAt(pos);
+      } else if (tool === 'fog') {
+        this.startFog();
       }
     });
 
+    this.stage.on('pointerleave', () => {
+      this.brushRing.visible(false);
+      this.drawLayer.batchDraw();
+    });
+
     this.stage.on('pointermove', (e) => {
-      if (!e.evt.isPrimary || !this.gesture) return;
+      if (!e.evt.isPrimary) return;
+      this.updateBrushRing();
+      if (!this.gesture) return;
       if (this.gesture.kind === 'draw') {
         this.continueDrawing(this.gesture);
+      } else if (this.gesture.kind === 'fog') {
+        this.continueFog(this.gesture);
       } else {
         const pos = this.stage.getPointerPosition();
         if (!pos) return;
@@ -755,11 +839,11 @@ export class Board {
       points[3] = pos.y;
       gesture.node.destroy();
       gesture.node = createDrawingNode(drawing);
-      this.liveLayer.add(gesture.node);
+      this.liveGroup.add(gesture.node);
       gesture.label.moveToTop();
       updateMeasureLabel(gesture.label, drawing, pos, this.stage.scaleX());
     }
-    this.liveLayer.batchDraw();
+    this.drawLayer.batchDraw();
 
     const now = performance.now();
     if (now - gesture.lastBroadcast >= DRAW_BROADCAST_MS) {
@@ -782,6 +866,10 @@ export class Board {
     if (this.textEdit && this.tool() !== 'draw') this.commitText();
     const gesture = this.gesture;
     this.gesture = undefined;
+    if (gesture?.kind === 'fog') {
+      this.endFog(gesture);
+      return;
+    }
     if (gesture?.kind !== 'draw') return;
     gesture.label.destroy();
     if (hasSize(gesture.drawing)) {
@@ -791,6 +879,117 @@ export class Board {
     this.connection().setDrawing(null);
     // The committed drawing comes from the document; drop the preview after it appeared.
     requestAnimationFrame(() => gesture.node.destroy());
+  }
+
+  /* ---------- fog of war ---------- */
+
+  /** Fog over the map (and over a picture reaching beyond it), with all reveal/hide marks. */
+  private renderFog(
+    enabled: boolean,
+    marks: FogMark[],
+    grid: GridSize,
+    background: SceneBackground | undefined,
+  ): void {
+    // Keep a mark that is being drawn right now.
+    const live = this.gesture?.kind === 'fog' ? this.gesture.node : undefined;
+    live?.remove();
+    this.fogLayer.destroyChildren();
+    this.fogLayer.visible(enabled);
+    if (enabled) {
+      let [x1, y1, x2, y2] = [0, 0, grid.cols * CELL, grid.rows * CELL];
+      if (background) {
+        x1 = Math.min(x1, background.x);
+        y1 = Math.min(y1, background.y);
+        x2 = Math.max(x2, background.x + background.width * background.scale);
+        y2 = Math.max(y2, background.y + background.height * background.scale);
+      }
+      this.fogLayer.add(
+        new Konva.Rect({
+          x: x1,
+          y: y1,
+          width: x2 - x1,
+          height: y2 - y1,
+          fill: FOG_COLOR,
+          listening: false,
+        }),
+      );
+      for (const mark of marks) this.fogLayer.add(createFogNode(mark));
+      if (live) this.fogLayer.add(live);
+    }
+    this.fogLayer.batchDraw();
+  }
+
+  private fogPointer(shape: FogShape): Konva.Vector2d | undefined {
+    const pos = this.stage.getRelativePointerPosition();
+    if (!pos) return undefined;
+    return shape !== 'free' && this.snap() ? snapToGrid(pos) : pos;
+  }
+
+  private startFog(): void {
+    const conn = this.connection();
+    if (!conn.isGm() || !conn.fogEnabled() || this.alignMode()) return;
+    const shape = this.fogShape();
+    const pos = this.fogPointer(shape);
+    if (!pos) return;
+    const mark = {
+      mode: this.fogMode(),
+      shape,
+      points: shape === 'free' ? [pos.x, pos.y] : [pos.x, pos.y, pos.x, pos.y],
+      width: this.fogBrush(),
+    };
+    const node = createFogNode(mark);
+    this.fogLayer.add(node);
+    this.fogLayer.batchDraw();
+    this.gesture = { kind: 'fog', mark, node };
+  }
+
+  private continueFog(gesture: Extract<NonNullable<Board['gesture']>, { kind: 'fog' }>): void {
+    const { mark } = gesture;
+    const pos = this.fogPointer(mark.shape);
+    if (!pos) return;
+    const points = mark.points;
+    if (mark.shape === 'free') {
+      const lastX = points[points.length - 2]!;
+      const lastY = points[points.length - 1]!;
+      // Skip tiny movements (keeps marks small); threshold in screen pixels.
+      if (Math.hypot(pos.x - lastX, pos.y - lastY) * this.stage.scaleX() < 3) return;
+      points.push(pos.x, pos.y);
+      (gesture.node as Konva.Line).points(points.length >= 4 ? points : [...points, ...points]);
+    } else {
+      if (points[2] === pos.x && points[3] === pos.y) return;
+      points[2] = pos.x;
+      points[3] = pos.y;
+      gesture.node.destroy();
+      gesture.node = createFogNode(mark);
+      this.fogLayer.add(gesture.node);
+    }
+    this.fogLayer.batchDraw();
+  }
+
+  private endFog(gesture: Extract<NonNullable<Board['gesture']>, { kind: 'fog' }>): void {
+    const [x1 = 0, y1 = 0, x2 = x1, y2 = y1] = gesture.mark.points;
+    const hasSize = gesture.mark.shape === 'free' || Math.hypot(x2 - x1, y2 - y1) >= 5;
+    if (hasSize) {
+      // The preview stays until the stored mark is drawn in its place.
+      this.connection().addFogMark(gesture.mark);
+    } else {
+      gesture.node.destroy();
+      this.fogLayer.batchDraw();
+    }
+  }
+
+  /** Fog brush: dashed circle the size of the brush under the pointer. */
+  private updateBrushRing(): void {
+    const show =
+      this.tool() === 'fog' &&
+      this.fogShape() === 'free' &&
+      this.connection().fogEnabled() &&
+      !this.pinch;
+    const pos = show ? this.stage.getRelativePointerPosition() : null;
+    if (!pos && !this.brushRing.visible()) return;
+    if (pos) this.brushRing.setAttrs({ x: pos.x, y: pos.y, radius: this.fogBrush() / 2 });
+    this.brushRing.visible(!!pos);
+    this.drawLayer.batchDraw();
   }
 
   /* ---------- zoom ---------- */
@@ -1082,6 +1281,11 @@ export class Board {
       this.gesture.label.destroy();
       this.connection().setDrawing(null);
     }
+    if (this.gesture?.kind === 'fog') {
+      this.gesture.node.destroy();
+      this.fogLayer.batchDraw();
+    }
+    this.brushRing.visible(false);
     this.gesture = undefined;
     if (this.stage.isDragging()) this.stage.stopDrag();
     this.cancellingDrag = true;

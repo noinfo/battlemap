@@ -18,9 +18,15 @@ import {
   type PresenceState,
   type Stroke,
   type Token,
+  type FogMark,
+  type FogMode,
+  type FogShape,
+  sanitizeFogMark,
+  sortFogMarks,
 } from '@battlemap/shared';
 import { WebsocketProvider } from 'y-websocket';
 import * as Y from 'yjs';
+import { CELL } from '../board/grid-layer';
 import { randomId } from './ids';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
@@ -56,6 +62,7 @@ export class RoomConnection {
   readonly settingsMap = this.doc.getMap<unknown>(DOC_KEYS.settings);
   readonly initiativeMap = this.doc.getMap<unknown>(DOC_KEYS.initiative);
   readonly scenesMap = this.doc.getMap<Scene>(DOC_KEYS.scenes);
+  readonly fogMap = this.doc.getMap<FogMark>(DOC_KEYS.fog);
   private readonly provider: WebsocketProvider;
   private readonly undoManager: Y.UndoManager;
 
@@ -65,6 +72,8 @@ export class RoomConnection {
   /** Tokens and drawings of all scenes. */
   readonly allTokens = signal<Token[]>([]);
   readonly allStrokes = signal<Stroke[]>([]);
+  /** Fog marks of all scenes, oldest first. */
+  readonly allFog = signal<FogMark[]>([]);
   readonly players = signal<PlayerIdentity[]>([]);
 
   /* ---------- scenes ---------- */
@@ -108,6 +117,9 @@ export class RoomConnection {
   readonly strokes = computed(() =>
     this.allStrokes().filter((s) => sceneOf(s) === this.viewSceneId()),
   );
+  /** Fog of the shown scene: switched on? and its reveal/hide marks, oldest first. */
+  readonly fogEnabled = computed(() => this.scene().fog === true);
+  readonly fog = computed(() => this.allFog().filter((m) => sceneOf(m) === this.viewSceneId()));
   readonly peers = signal<Peer[]>([]);
   readonly isGm = signal(false);
   private readonly initiativeState = signal<{
@@ -187,6 +199,9 @@ export class RoomConnection {
         values.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1)),
       ),
     );
+    this.observeMap(this.fogMap, (values) =>
+      this.allFog.set(sortFogMarks(values.flatMap((v) => sanitizeFogMark(v) ?? []))),
+    );
     this.observeMap(this.playersMap, (values) => this.players.set(values));
     this.observeMap(this.scenesMap, (values) => this.storedScenes.set(values));
     const updateSettings = () =>
@@ -210,7 +225,14 @@ export class RoomConnection {
     updateInitiative();
 
     this.undoManager = new Y.UndoManager(
-      [this.tokensMap, this.strokesMap, this.settingsMap, this.initiativeMap, this.scenesMap],
+      [
+        this.tokensMap,
+        this.strokesMap,
+        this.settingsMap,
+        this.initiativeMap,
+        this.scenesMap,
+        this.fogMap,
+      ],
       {
         captureTimeout: 400,
       },
@@ -567,6 +589,43 @@ export class RoomConnection {
     this.deleteStrokes(this.strokes().map((s) => s.id));
   }
 
+  /* ---------- fog of war (GM) ---------- */
+
+  addFogMark(mark: { mode: FogMode; shape: FogShape; points: number[]; width: number }): void {
+    const full: FogMark = {
+      ...mark,
+      id: randomId(),
+      sceneId: this.viewSceneId(),
+      createdAt: Date.now(),
+    };
+    this.doc.transact(() => this.fogMap.set(full.id, full));
+  }
+
+  /** Switch fog on (the whole map covered, apart from earlier marks) or off; undoable. */
+  setFogEnabled(on: boolean): void {
+    this.updateScene(this.viewSceneId(), { fog: on || undefined });
+  }
+
+  /** Cover the whole shown map again (removes its marks; undoable). */
+  coverAllFog(): void {
+    this.doc.transact(() => this.fog().forEach((m) => this.fogMap.delete(m.id)));
+  }
+
+  /** Reveal the whole shown map (one big mark replaces the others; undoable). */
+  revealAllFog(): void {
+    const { cols, rows } = this.grid();
+    const margin = 10_000; // also beyond the edges, e.g. a picture larger than the map
+    this.doc.transact(() => {
+      this.coverAllFog();
+      this.addFogMark({
+        mode: 'reveal',
+        shape: 'rect',
+        points: [-margin, -margin, cols * CELL + margin, rows * CELL + margin],
+        width: 0,
+      });
+    });
+  }
+
   /* ---------- scenes ---------- */
 
   /**
@@ -621,6 +680,7 @@ export class RoomConnection {
       this.scenesMap.delete(id);
       for (const t of this.allTokens()) if (sceneOf(t) === id) this.tokensMap.delete(t.id);
       for (const s of this.allStrokes()) if (sceneOf(s) === id) this.strokesMap.delete(s.id);
+      for (const m of this.allFog()) if (sceneOf(m) === id) this.fogMap.delete(m.id);
       if (this.activeSceneId() === id) this.settingsMap.set('activeSceneId', remaining[0]!.id);
     });
     if (this.previewSceneId() === id) this.previewSceneId.set(null);

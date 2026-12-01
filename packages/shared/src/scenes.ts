@@ -42,6 +42,8 @@ export interface Scene {
   grid: GridSize;
   background?: SceneBackground;
   gridStyle?: GridStyle;
+  /** Fog of war switched on (marks live in the `fog` map). Missing = off. */
+  fog?: boolean;
 }
 
 export const SCENE_NAME_MAX = 40;
@@ -97,6 +99,7 @@ export function sanitizeScene(raw: Partial<Scene> & { id: string }): Scene {
       opacity: finite(style.opacity) ? Math.min(1, Math.max(0, style.opacity)) : 1,
     };
   }
+  if (raw.fog === true) scene.fog = true;
   return scene;
 }
 

@@ -69,7 +69,7 @@
 
     <nav class="toolbar tools" aria-label="Tools">
       <div class="segmented" role="group" aria-label="Tool">
-        @for (t of tools; track t.id) {
+        @for (t of visibleTools(); track t.id) {
           <button
             type="button"
             [class.selected]="tool() === t.id"
@@ -255,6 +255,128 @@
       </div>
     }
 
+    @if (tool() === 'fog' && conn.isGm()) {
+      <div class="toolbar options" role="toolbar" aria-label="Fog options">
+        @if (!conn.fogEnabled()) {
+          <span class="options-note">This map has no fog.</span>
+          <button
+            type="button"
+            class="primary"
+            (click)="setFog(conn, true)"
+            title="Cover the whole map with fog – then reveal what the players may see"
+          >
+            <app-icon name="fog" /> Cover map with fog
+          </button>
+        } @else {
+          <div class="segmented" role="group" aria-label="Reveal or hide">
+            @for (m of fogModes; track m.id) {
+              <button
+                type="button"
+                [class.selected]="fogMode() === m.id"
+                [attr.aria-pressed]="fogMode() === m.id"
+                [attr.aria-label]="m.label"
+                [title]="m.title"
+                (click)="fogMode.set(m.id)"
+              >
+                <app-icon [name]="m.icon" /><span class="btn-label"> {{ m.label }}</span>
+              </button>
+            }
+          </div>
+
+          <div class="segmented" role="group" aria-label="Fog shape">
+            @for (sh of fogShapes; track sh.id) {
+              <button
+                type="button"
+                [class.selected]="fogShape() === sh.id"
+                [attr.aria-pressed]="fogShape() === sh.id"
+                [attr.aria-label]="sh.label"
+                [title]="sh.title"
+                (click)="fogShape.set(sh.id)"
+              >
+                <app-icon [name]="sh.icon" /><span class="btn-label"> {{ sh.label }}</span>
+              </button>
+            }
+          </div>
+
+          @if (fogShape() === 'free') {
+            <div class="segmented" role="group" aria-label="Brush size">
+              @for (b of fogBrushes; track b.value) {
+                <button
+                  type="button"
+                  [class.selected]="fogBrush() === b.value"
+                  [attr.aria-pressed]="fogBrush() === b.value"
+                  [attr.aria-label]="b.label"
+                  [title]="b.label"
+                  (click)="fogBrush.set(b.value)"
+                >
+                  <span class="brush-dot" [style.width.px]="b.dot" [style.height.px]="b.dot"></span>
+                </button>
+              }
+            </div>
+          } @else {
+            <button
+              type="button"
+              class="snap-toggle"
+              [class.selected]="snap()"
+              [attr.aria-pressed]="snap()"
+              [title]="
+                snap()
+                  ? 'Snapping is on: corners and centres jump to grid lines and the middle of squares. Click to place freely.'
+                  : 'Snapping is off: shapes follow the pointer exactly. Click to snap to the grid.'
+              "
+              (click)="snap.set(!snap())"
+            >
+              <app-icon name="grid" /> Snap {{ snap() ? 'on' : 'off' }}
+            </button>
+          }
+
+          <button
+            type="button"
+            class="snap-toggle"
+            [class.selected]="fogAsPlayer()"
+            [attr.aria-pressed]="fogAsPlayer()"
+            aria-label="See as players"
+            [title]="
+              fogAsPlayer()
+                ? 'You see the map like the players: solid fog, hidden tokens. Click to see through the fog again.'
+                : 'Check what the players see: solid fog, tokens under the fog hidden'
+            "
+            (click)="fogAsPlayer.set(!fogAsPlayer())"
+          >
+            <app-icon name="eye" /><span class="btn-label"> See as players</span>
+          </button>
+
+          <div class="group" role="group" aria-label="Whole map">
+            <button
+              type="button"
+              aria-label="Reveal all"
+              title="Reveal the whole map (can be undone)"
+              (click)="revealAllFog(conn)"
+            >
+              <app-icon name="eye" /><span class="btn-label"> Reveal all</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Cover all"
+              title="Cover the whole map with fog again (can be undone)"
+              (click)="coverAllFog(conn)"
+            >
+              <app-icon name="fog" /><span class="btn-label"> Cover all</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Fog off"
+            title="Switch fog off for this map – everyone sees everything. What you revealed is kept if you switch it on again."
+            (click)="setFog(conn, false)"
+          >
+            <app-icon name="trash" /><span class="btn-label"> Fog off</span>
+          </button>
+        }
+      </div>
+    }
+
     <div class="stage-area">
       @if (initiativeOpen()) {
         <app-initiative-panel
@@ -274,6 +396,10 @@
           [drawShape]="drawShape()"
           [drawFill]="drawFill()"
           [snap]="snap()"
+          [fogMode]="fogMode()"
+          [fogShape]="fogShape()"
+          [fogBrush]="fogBrush()"
+          [fogAsPlayer]="fogAsPlayer()"
           [alignMode]="sidePanel() === 'setup'"
           [selectedTokenId]="selectedTokenId()"
           (selectedTokenIdChange)="onTokenSelected($event)"

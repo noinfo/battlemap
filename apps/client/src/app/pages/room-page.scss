@@ -173,6 +173,17 @@
   }
 }
 
+.options-note {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.brush-dot {
+  display: inline-block;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 button.snap-toggle.selected {
   background: #e3ecfd;
   border-color: var(--primary);

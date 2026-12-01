@@ -122,3 +122,16 @@ On the iPad, pinching was too sensitive: you overshot in both directions and nev
   blocked (no page zoom); on a trackpad they zoom the map.
 - Trackpad two-finger scrolling pans the map; trackpad pinch (Ctrl + wheel) zooms smoothly. Zoom rules live in
   `board/zoom.ts` with unit tests.
+
+## D15 – Fog of war as ordered vector marks (2026-12-01)
+
+- Freeform (not squares): the GM reveals with a round brush, rectangles and circles, so caves and odd rooms work.
+- Each reveal or hide is one `FogMark` in a flat `fog` map with `sceneId` (like tokens and drawings, D13), applied
+  oldest first: the fog starts solid, "reveal" cuts it away, "hide" paints it back. Undo, sync and persistence come for
+  free; marks are small (a brush stroke is a point list). Reveal all = one huge rectangle, Cover all = remove the
+  scene's marks. Whether fog is on is a flag on the scene (`fog: true`), so switching it off keeps the marks.
+- Drawn on its own Konva layer between tokens and drawings (reveal = `destination-out`). The GM's see-through look is
+  CSS opacity on that layer's canvas, because Konva's layer opacity would also weaken the cut-outs. The live previews
+  moved into a group on the drawing layer to stay within Konva's recommended 5 layers.
+- Hiding tokens is plain geometry in `packages/shared/src/fog.ts` (3×3 sample points per square, bounding-box
+  pre-check), unit-tested, no canvas needed. Still client-side only (D1).

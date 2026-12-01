@@ -6,6 +6,7 @@
  *   doc.getMap('strokes')  → id → Stroke
  *   doc.getMap('players')  → player id → PlayerIdentity (everyone who ever joined; for names/owners)
  *   doc.getMap('scenes')   → scene id → Scene (see scenes.ts; empty in rooms from before scenes)
+ *   doc.getMap('fog')      → id → FogMark (reveal/hide marks per scene, see fog.ts)
  *   doc.getMap('settings') → 'activeSceneId' → string; legacy 'grid' → GridSize (map size of the
  *                            default scene in rooms from before scenes)
  *   doc.getMap('initiative') → 'entries' → InitiativeEntry[], 'currentId' → string | null,
@@ -24,6 +25,7 @@ export const DOC_KEYS = {
   settings: 'settings',
   initiative: 'initiative',
   scenes: 'scenes',
+  fog: 'fog',
 } as const;
 
 /**

@@ -18,6 +18,9 @@ import {
   type PlayerIdentity,
   type StrokeShape,
   type Token,
+  FOG_BRUSH_SIZES,
+  type FogMode,
+  type FogShape,
 } from '@battlemap/shared';
 import { Board, type Tool } from '../board/board';
 import { DEFAULT_ZOOM, formatZoom, MAX_ZOOM, MIN_ZOOM } from '../board/zoom';
@@ -57,7 +60,22 @@ interface Toast {
   action?: { label: string; run: () => void };
 }
 
-const TOOL_HINTS: Record<Exclude<Tool, 'draw'>, string> = {
+const FOG_HINTS: Record<FogShape, Record<FogMode, string>> = {
+  free: {
+    reveal: 'Paint over the map to reveal it to the players',
+    hide: 'Paint over the map to cover it with fog again',
+  },
+  rect: {
+    reveal: 'Drag from corner to corner to reveal a rectangle',
+    hide: 'Drag from corner to corner to cover a rectangle again',
+  },
+  ellipse: {
+    reveal: 'Drag from the centre outwards to reveal a circle',
+    hide: 'Drag from the centre outwards to cover a circle again',
+  },
+};
+
+const TOOL_HINTS: Record<Exclude<Tool, 'draw' | 'fog'>, string> = {
   move: 'Drag a token to move it, tap it to edit · drag empty space to pan · pinch or scroll to zoom',
   erase: 'Swipe over a drawing to erase it · Undo brings it back',
 };
@@ -117,8 +135,26 @@ export class RoomPage implements OnDestroy {
       title: 'Write on the map – tap a text later to change or move it',
     },
   ];
+  /** The Fog tool is for the GM only. */
+  readonly visibleTools = computed(() =>
+    this.connection()?.isGm() ? [...this.tools, this.fogTool] : this.tools,
+  );
+  private readonly fogTool: { id: Tool; label: string; title: string } = {
+    id: 'fog',
+    label: 'Fog',
+    title: 'GM: fog of war – hide parts of the map from the players and reveal them bit by bit',
+  };
   readonly hint = computed(() => {
     const tool = this.tool();
+    if (tool === 'fog') {
+      if (!this.connection()?.fogEnabled()) {
+        return 'Fog hides the map from the players until you reveal parts of it';
+      }
+      const see = this.fogAsPlayer()
+        ? 'you see the fog like the players do'
+        : 'you see through the fog, players don’t';
+      return `${FOG_HINTS[this.fogShape()][this.fogMode()]} · ${see} · Undo takes it back`;
+    }
     if (tool !== 'draw') return TOOL_HINTS[tool];
     return `${SHAPE_HINTS[this.drawShape()]} · Undo removes your last drawing`;
   });
@@ -150,6 +186,37 @@ export class RoomPage implements OnDestroy {
     () => this.drawShape() === 'rect' || this.drawShape() === 'ellipse',
   );
   readonly isText = computed(() => this.drawShape() === 'text');
+
+  /* Fog tool (GM) */
+  readonly fogMode = signal<FogMode>('reveal');
+  readonly fogShape = signal<FogShape>('free');
+  readonly fogBrush = signal<number>(FOG_BRUSH_SIZES.medium);
+  /** GM looks at the map like the players (solid fog, hidden tokens). */
+  readonly fogAsPlayer = signal(false);
+  readonly fogModes: { id: FogMode; label: string; title: string; icon: 'eye' | 'eye-off' }[] = [
+    { id: 'reveal', label: 'Reveal', title: 'Uncover parts of the map', icon: 'eye' },
+    { id: 'hide', label: 'Hide', title: 'Cover parts of the map with fog again', icon: 'eye-off' },
+  ];
+  readonly fogShapes: {
+    id: FogShape;
+    label: string;
+    title: string;
+    icon: 'brush' | 'rect' | 'ellipse';
+  }[] = [
+    { id: 'free', label: 'Brush', title: 'Paint freely, e.g. along cave walls', icon: 'brush' },
+    { id: 'rect', label: 'Rectangle', title: 'A rectangle, e.g. a room', icon: 'rect' },
+    {
+      id: 'ellipse',
+      label: 'Circle',
+      title: 'A circle from the centre, e.g. a light radius',
+      icon: 'ellipse',
+    },
+  ];
+  readonly fogBrushes = [
+    { label: 'Small brush (half a square)', value: FOG_BRUSH_SIZES.small, dot: 8 },
+    { label: 'Medium brush (one square)', value: FOG_BRUSH_SIZES.medium, dot: 13 },
+    { label: 'Large brush (two squares)', value: FOG_BRUSH_SIZES.large, dot: 19 },
+  ];
 
   /** Size of the "A" on the text size buttons. */
   textPreviewSize(width: number): number {
@@ -198,6 +265,12 @@ export class RoomPage implements OnDestroy {
       }
     });
 
+    // Fog is GM only: leaving the GM role leaves the Fog tool too.
+    effect(() => {
+      const conn = this.connection();
+      if (this.tool() === 'fog' && conn && !conn.isGm()) untracked(() => this.selectTool('move'));
+    });
+
     // Rejoin automatically if this browser has been in the room before (D3).
     effect(() => {
       const roomId = this.roomId();
@@ -216,6 +289,7 @@ export class RoomPage implements OnDestroy {
 
   selectTool(tool: Tool): void {
     this.tool.set(tool);
+    if (tool !== 'fog') this.fogAsPlayer.set(false);
     if (tool !== 'move') this.closePanel();
   }
 
@@ -290,6 +364,25 @@ export class RoomPage implements OnDestroy {
   }
 
   /** Toast with Undo for GM scene/map changes. */
+  revealAllFog(conn: RoomConnection): void {
+    conn.revealAllFog();
+    this.notifyUndoable(conn, 'The whole map is revealed.');
+  }
+
+  coverAllFog(conn: RoomConnection): void {
+    conn.coverAllFog();
+    this.notifyUndoable(conn, 'The whole map is covered with fog again.');
+  }
+
+  setFog(conn: RoomConnection, on: boolean): void {
+    conn.setFogEnabled(on);
+    if (!on) this.fogAsPlayer.set(false);
+    this.notifyUndoable(
+      conn,
+      on ? 'Fog is on – players see nothing of this map yet.' : 'Fog is off for this map.',
+    );
+  }
+
   notifyUndoable(conn: RoomConnection, message: string): void {
     this.showToast({ message, action: { label: 'Undo', run: () => conn.undo() } });
   }
