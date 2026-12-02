@@ -7,35 +7,60 @@ import { DEFAULT_THEME_ID, THEMES } from './themes.generated';
 export const THEME_KEY = 'battlemap:theme';
 const LINK_ID = 'theme-css';
 
+/** Nothing chosen on this device: Paper, light or dark like the device (also in index.html). */
+export const AUTO = 'auto';
+export const AUTO_DARK_THEME_ID = 'paper-dark';
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+
 /**
- * The look of the app on this device (D18). The default theme's tokens are part of the global
- * styles; any other theme is one stylesheet (`/themes/<id>/theme.css`) scoped to
- * `:root[data-theme="<id>"]`, loaded only when chosen.
+ * The look of the app on this device (D18). Until someone picks a look, Paper follows the
+ * device's light/dark setting (and switches along when it changes); a picked look is remembered
+ * on this device. The default theme's tokens are part of the global styles; any other theme is
+ * one stylesheet (`/themes/<id>/theme.css`) scoped to `:root[data-theme="<id>"]`, loaded only
+ * when needed.
  */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
   private readonly document = inject(DOCUMENT);
   readonly themes: readonly ThemeInfo[] = THEMES;
+  /** The look in use right now. */
   readonly current = signal(DEFAULT_THEME_ID);
+  /** What was chosen on this device: a theme id, or `auto` (follow the device). */
+  readonly choice = signal<string>(AUTO);
+  private readonly darkQuery = this.document.defaultView?.matchMedia?.(DARK_QUERY);
 
   constructor() {
-    // index.html already applied the saved look; adopt it (or fall back if it no longer exists).
+    // index.html already applied the look; adopt it (a saved theme that no longer exists → auto).
     const saved = this.read();
-    this.apply(this.themes.some((t) => t.id === saved) ? saved! : DEFAULT_THEME_ID, false);
+    if (saved && this.info(saved)) this.choice.set(saved);
+    this.apply(this.effective());
+    this.darkQuery?.addEventListener?.('change', () => {
+      if (this.choice() === AUTO) this.apply(this.effective());
+    });
   }
 
   info(id: string): ThemeInfo | undefined {
     return this.themes.find((t) => t.id === id);
   }
 
+  /** Pick a look for this device, or `auto` to follow the device's light/dark setting again. */
   select(id: string): void {
-    if (!this.info(id)) return;
-    this.apply(id, true);
+    if (id !== AUTO && !this.info(id)) return;
+    this.choice.set(id);
+    this.write(id);
+    this.apply(this.effective());
   }
 
-  private apply(id: string, save: boolean): void {
+  private effective(): string {
+    const choice = this.choice();
+    if (choice !== AUTO) return choice;
+    return this.darkQuery?.matches && this.info(AUTO_DARK_THEME_ID)
+      ? AUTO_DARK_THEME_ID
+      : DEFAULT_THEME_ID;
+  }
+
+  private apply(id: string): void {
     this.current.set(id);
-    if (save) this.write(id);
     const root = this.document.documentElement;
     const old = this.document.getElementById(LINK_ID);
     if (id === DEFAULT_THEME_ID) {
@@ -71,7 +96,7 @@ export class ThemeService {
 
   private write(id: string): void {
     try {
-      if (id === DEFAULT_THEME_ID) localStorage.removeItem(THEME_KEY);
+      if (id === AUTO) localStorage.removeItem(THEME_KEY);
       else localStorage.setItem(THEME_KEY, id);
     } catch {
       /* private mode: the look just isn't remembered */

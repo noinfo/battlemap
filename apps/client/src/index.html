@@ -11,11 +11,16 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#24323f" />
     <script>
-      // Apply the look chosen on this device before anything is drawn (no flash of the default
-      // look). The stylesheet is written into the head so the browser waits for it. See D18.
+      // Apply the look before anything is drawn (no flash of the wrong look): the one chosen on
+      // this device, otherwise Paper light or dark like the device. The stylesheet is written
+      // into the head so the browser waits for it. See D18 and theme.service.ts.
       (function () {
+        var t;
         try {
-          var t = localStorage.getItem('battlemap:theme');
+          t = localStorage.getItem('battlemap:theme');
+        } catch (e) {}
+        try {
+          if (!t && window.matchMedia('(prefers-color-scheme: dark)').matches) t = 'paper-dark';
           if (t && /^[a-z0-9-]{1,40}$/.test(t) && t !== 'paper-light') {
             document.documentElement.setAttribute('data-theme', t);
             document.write(

@@ -44,6 +44,10 @@ How the looks work and how to add or change one. Background and reasons: D18 in 
 The build turns the folders into the theme list (`scripts/generate-themes.mjs`), so the new look
 appears in the picker (start page and the room's "Look" menu) automatically.
 
+Until someone picks a look, the app shows **Automatic**: `paper-light` or `paper-dark` depending on
+the device's light/dark setting (`AUTO_DARK_THEME_ID` in `theme.service.ts` and the start script in
+`index.html` name the dark one).
+
 ## Rules (checked)
 
 - **Only known tokens**, never the fixed ones in `apps/client/src/styles/fixed.css` (ownership

@@ -115,11 +115,12 @@ features get every look for free.
 - [x] T6.3 Style check `npm run check:styles` in CI: no colour literals, named colours or font families in component
       styles; `CLAUDE.md` rule
 - [x] T6.4 Theme loader: one folder per theme (`theme.css`, `theme.json`, optional `fonts/`), list generated at build
-      (`scripts/generate-themes.mjs`); per device (localStorage); applied by a start script in `index.html` before the
-      first paint (no flash); stylesheet loaded only when chosen, with a content version against stale caches; fonts
+      (`scripts/generate-themes.mjs`); per device (localStorage); default "Automatic": Paper light or dark like the
+      device (`prefers-color-scheme`, follows changes live) until a look is picked; applied by a start script in
+      `index.html` before the first paint (no flash); stylesheet loaded only when chosen, with a content version against stale caches; fonts
       self-hosted (OFL)
 - [x] T6.5 Theme picker on the start page ("Look" card) and in the room ("Look" menu in the top bar; full width on
-      phones), with a small preview per theme; checked on desktop and an emulated phone
+      phones), with a small preview per theme and "Automatic" first; checked on desktop and an emulated phone
 - [x] T6.6 Theme check `npm run check:themes` in CI: known tokens only, no fixed tokens, every rule scoped to its theme,
       no sizes/spacing/layout, colours in hooks only as tokens, ~45 WCAG AA pairs (text 4.5:1; control edges by fill
       or border, focus, pressed, chosen option, current turn, disabled 3:1); screenshot script

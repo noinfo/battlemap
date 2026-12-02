@@ -138,8 +138,11 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 ## App looks (themes)
 
 - Everyone can switch the look of the app (colours, fonts, buttons, panels), e.g. fantasy or sci-fi. The choice is
-  per device and doesn't affect anyone else. Looks: **Paper light** (today's look, the default) and **Paper dark**, plus
-  fantasy light, fantasy dark, sci-fi light and sci-fi dark.
+  per device and doesn't affect anyone else. Looks: **Paper light** and **Paper dark**, plus fantasy light, fantasy
+  dark, sci-fi light and sci-fi dark.
+- **Default: "Automatic"** – Paper, light or dark like the device's setting, switching along when that changes. A look
+  someone picks is remembered on that device (there are no user accounts) until they pick another one or
+  "Automatic" again.
 - Chosen under **"Look"**: a card on the start page and a menu in the room's top bar (each look with a small preview and
   "Light"/"Dark"). The look is there right away on the next visit, without flashing the default first.
 - How to add a look: `docs/theming.md`.

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 import { Icon } from '../ui/icon';
-import { ThemeService } from './theme.service';
+import { AUTO, AUTO_DARK_THEME_ID, ThemeService } from './theme.service';
+import { DEFAULT_THEME_ID } from './themes.generated';
 
 /**
  * List of looks to choose from, each with a small preview in its own colours. Used on the start
@@ -11,13 +12,35 @@ import { ThemeService } from './theme.service';
   imports: [Icon],
   template: `
     <div class="options" role="radiogroup" aria-label="Look">
+      <button
+        type="button"
+        role="radio"
+        class="ui-theme-option"
+        [class.ui-theme-option--current]="theme.choice() === auto"
+        [attr.aria-checked]="theme.choice() === auto"
+        title="Paper, light or dark like this device's setting – switches along when that changes"
+        (click)="choose(auto)"
+      >
+        <span class="preview split" aria-hidden="true">
+          @for (t of autoPreviews; track t.id) {
+            <span class="half" [style.background]="t.preview.background">
+              <span class="dot" [style.background]="t.preview.accent"></span>
+            </span>
+          }
+        </span>
+        <span class="name">Automatic</span>
+        <span class="scheme">Like the device</span>
+        @if (theme.choice() === auto) {
+          <app-icon name="check" class="check" />
+        }
+      </button>
       @for (t of theme.themes; track t.id) {
         <button
           type="button"
           role="radio"
           class="ui-theme-option"
-          [class.ui-theme-option--current]="theme.current() === t.id"
-          [attr.aria-checked]="theme.current() === t.id"
+          [class.ui-theme-option--current]="theme.choice() === t.id"
+          [attr.aria-checked]="theme.choice() === t.id"
           [title]="t.description"
           (click)="choose(t.id)"
         >
@@ -34,7 +57,7 @@ import { ThemeService } from './theme.service';
           </span>
           <span class="name">{{ t.name }}</span>
           <span class="scheme">{{ t.scheme === 'dark' ? 'Dark' : 'Light' }}</span>
-          @if (theme.current() === t.id) {
+          @if (theme.choice() === t.id) {
             <app-icon name="check" class="check" />
           }
         </button>
@@ -78,6 +101,17 @@ import { ThemeService } from './theme.service';
       border: 1px solid;
       border-radius: 6px;
     }
+    .split {
+      display: flex;
+      overflow: hidden;
+      padding: 0;
+    }
+    .half {
+      flex: 1;
+      height: 100%;
+      display: grid;
+      place-items: center;
+    }
     .sheet {
       display: flex;
       align-items: center;
@@ -110,6 +144,11 @@ import { ThemeService } from './theme.service';
 })
 export class ThemePicker {
   protected readonly theme = inject(ThemeService);
+  protected readonly auto = AUTO;
+  /** Light and dark Paper, for the preview of "Automatic". */
+  protected readonly autoPreviews = [DEFAULT_THEME_ID, AUTO_DARK_THEME_ID]
+    .map((id) => this.theme.info(id))
+    .filter((t) => t !== undefined);
   readonly chosen = output<string>();
 
   choose(id: string): void {

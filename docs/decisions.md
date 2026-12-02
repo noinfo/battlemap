@@ -194,6 +194,8 @@ Goal: adding a look must not touch other code, and new features must not need ex
   `theme.json` with name, light/dark and preview colours, plus fonts/textures). A build step generates the list of
   themes from the folders; no other code changes. Unknown or missing tokens fall back to the default theme.
 - **Per device**, in localStorage, applied by a tiny inline script in `index.html` before Angular starts (no flash).
+  Nothing saved = **Automatic**: Paper light or Paper dark after the device's `prefers-color-scheme`, following changes
+  live; picking any look (Paper light included) saves it, picking "Automatic" removes it (owner's decision 2026-12-02).
   Theme CSS and fonts are loaded only for the chosen theme. Fonts are self-hosted (privacy, offline-friendly).
 - **What themes don't change:** meaning-carrying colours (player and token colours, ownership outline, fog, ping name
   pills) and the Konva map. Canvas parts that should follow the theme later read the tokens via `getComputedStyle`.
