@@ -89,7 +89,7 @@ Konva.dragDistance = 4;
       display: block;
       position: relative;
       overflow: hidden;
-      background: #f4f1ea;
+      background: var(--app-bg);
     }
     .board {
       position: absolute;
@@ -124,9 +124,9 @@ Konva.dragDistance = 4;
       z-index: 3;
       margin: 0;
       padding: 0 2px;
-      border: 1px dashed #2f6fdb;
+      border: 1px dashed var(--map-editor-border);
       border-radius: 3px;
-      background: rgba(255, 255, 255, 0.85);
+      background: var(--map-editor-bg);
       font-family: inherit;
       font-weight: 700;
       line-height: 1.15;

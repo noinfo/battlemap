@@ -1,0 +1,101 @@
+/*
+ * Paper light – the default look and the reference for every token (D18).
+ * Every other theme starts from these values and overrides what it needs, scoped to
+ * :root[data-theme='<id>']. Token meanings are documented in docs/theming.md.
+ */
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --app-bg: #f4f1ea; /* page background and the area around the map */
+  --surface: #ffffff; /* toolbars, panels, cards, dialogs */
+  --surface-alt: #f8f6f1; /* second toolbar row (options), quiet areas */
+  --surface-sunken: #f7f6f2; /* list rows, thumbnails, neutral pills */
+  --surface-translucent: rgba(255, 255, 255, 0.92); /* notes floating over the map */
+  --divider: #ece8e0;
+  --border-subtle: #e3dfd5; /* outlines of list rows */
+
+  /* Toolbars and hint bar (may differ from panels, e.g. a dark wooden bar) */
+  --toolbar-bg: var(--surface);
+  --on-toolbar: var(--text);
+  --on-toolbar-muted: var(--text-muted);
+
+  /* Text */
+  --text: #222222;
+  --text-muted: #5f5f5f;
+  --link: #1d4fa8;
+
+  /* Controls (buttons, fields) */
+  --control-bg: #f7f7f7;
+  --control-text: var(--text);
+  --control-border: #868686;
+  --control-hover-bg: #eeeeee;
+  --field-bg: #ffffff;
+  --disabled-opacity: 0.5;
+
+  /* Accent: primary buttons, chosen option in a segmented group, focus */
+  --accent: #2f6fdb;
+  --on-accent: #ffffff;
+  --focus-ring: #2f6fdb;
+  --focus-ring-toolbar: var(--focus-ring); /* on toolbars and the hint bar */
+
+  /* Soft "on" state: active tool, open panel, toggles that are on */
+  --selected-bg: #e3ecfd;
+  --selected-text: #1d4fa8;
+  --selected-border: #2f6fdb;
+
+  /* Highlight: GM, whose turn, round, warnings */
+  --highlight-bg: #fff1d6;
+  --highlight-text: #6b4500;
+  --highlight-border: #b07c10;
+
+  /* Success / connected */
+  --success-bg: #dff3e0;
+  --success-text: #23692a;
+
+  /* Danger: delete, cancel, errors */
+  --danger: #b3261e;
+  --on-danger: #ffffff;
+
+  /* Info banner (preparing a scene in private) */
+  --info-bg: #1d4fa8;
+  --on-info: #ffffff;
+
+  /* Toast */
+  --toast-bg: #333333;
+  --on-toast: #ffffff;
+  --toast-action: #9cc2ff;
+
+  /* "Under fog" mode button – the fog's colour */
+  --fog-ui-bg: #262b33;
+  --on-fog-ui: #ffffff;
+
+  /* Overlays and depth */
+  --backdrop: rgba(0, 0, 0, 0.35);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  --shadow-panel: 0 0 8px rgba(0, 0, 0, 0.15);
+  --shadow-dialog: 0 6px 24px rgba(0, 0, 0, 0.3);
+
+  /* Shapes */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-sheet: 14px;
+  --radius-pill: 999px;
+  --control-border-width: 1px;
+
+  /* Type: themes may change the families and how labels are set, never the sizes */
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: var(--font-ui);
+  --font-label: var(--font-ui); /* buttons, badges, tabs */
+  --heading-weight: 700;
+  --label-weight: 400;
+  --label-case: none; /* e.g. uppercase or small caps via --label-variant */
+  --label-variant: normal;
+  --label-spacing: normal;
+  --heading-case: none;
+  --heading-variant: normal;
+  --heading-spacing: normal;
+
+  /* Optional decoration (textures never sit directly under text) */
+  --toolbar-texture: none;
+}

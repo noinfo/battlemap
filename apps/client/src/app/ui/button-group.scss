@@ -1,0 +1,36 @@
+// Joined button rows – tokens only (D18). Theme hooks: .ui-button-group (--choice, --spaced).
+.ui-button-group {
+  display: flex;
+  flex-wrap: wrap;
+
+  &:not(.ui-button-group--spaced) > .ui-button {
+    border-radius: 0;
+
+    &:first-child {
+      border-top-left-radius: var(--radius-control);
+      border-bottom-left-radius: var(--radius-control);
+    }
+
+    &:last-child {
+      border-top-right-radius: var(--radius-control);
+      border-bottom-right-radius: var(--radius-control);
+    }
+
+    & + .ui-button {
+      margin-left: calc(-1 * var(--control-border-width));
+    }
+  }
+
+  &--spaced {
+    gap: 0.3rem;
+  }
+
+  // Pick-one: the chosen option is filled with the accent colour.
+  &--choice > .ui-button--pressed,
+  &--choice > .ui-button--pressed:hover:not(:disabled) {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+    box-shadow: none;
+  }
+}

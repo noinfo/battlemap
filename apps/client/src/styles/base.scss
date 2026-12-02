@@ -1,0 +1,67 @@
+// Page basics: reset, type, focus. Looks come from the theme tokens only (D18).
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  font-family: var(--font-ui);
+  color: var(--text);
+  background: var(--app-bg);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight);
+  text-transform: var(--heading-case);
+  font-variant-caps: var(--heading-variant);
+  letter-spacing: var(--heading-spacing);
+}
+
+a {
+  color: var(--link);
+}
+
+::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+// Keyboard focus is always clearly visible, in every theme.
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.ui-toolbar:not(.ui-toolbar--options) :focus-visible,
+.ui-hint-bar :focus-visible {
+  outline-color: var(--focus-ring-toolbar);
+}
+
+// Decorative motion stays off when the device asks for less motion.
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -11,7 +11,7 @@ import {
 import { ApiService } from '../core/api';
 import { gridCovering, initialBackground, squaresAcross, withSquaresAcross } from '../core/map-fit';
 import type { RoomConnection } from '../core/room-connection';
-import { ColorPicker } from '../ui/color-picker';
+import { UI } from '../ui';
 
 const NUDGE_PX = 2;
 
@@ -22,30 +22,24 @@ const NUDGE_PX = 2;
  */
 @Component({
   selector: 'app-map-setup-panel',
-  imports: [ColorPicker],
+  imports: [UI],
   template: `
-    <aside class="panel" aria-label="Map setup">
-      <header>
-        <h2>Map setup · {{ connection().scene().name }}</h2>
-        <button
-          type="button"
-          class="close"
-          (click)="closed.emit()"
-          title="Close"
-          aria-label="Close"
-        >
-          ✕
-        </button>
-      </header>
-
+    <app-panel
+      [heading]="'Map setup · ' + connection().scene().name"
+      label="Map setup"
+      (closed)="closed.emit()"
+    >
       <!-- Map size -->
       <section aria-labelledby="size-title">
         <h3 id="size-title">Map size</h3>
         <div class="stepper-grid">
           <label for="setup-cols">Across</label>
           <div class="stepper">
-            <button type="button" (click)="step('cols', -1)" aria-label="One column less">−</button>
+            <button type="button" appButton (click)="step('cols', -1)" aria-label="One column less">
+              −
+            </button>
             <input
+              appField
               id="setup-cols"
               type="number"
               inputmode="numeric"
@@ -54,12 +48,17 @@ const NUDGE_PX = 2;
               [value]="cols()"
               (input)="cols.set(+$any($event.target).value)"
             />
-            <button type="button" (click)="step('cols', 1)" aria-label="One column more">+</button>
+            <button type="button" appButton (click)="step('cols', 1)" aria-label="One column more">
+              +
+            </button>
           </div>
           <label for="setup-rows">Down</label>
           <div class="stepper">
-            <button type="button" (click)="step('rows', -1)" aria-label="One row less">−</button>
+            <button type="button" appButton (click)="step('rows', -1)" aria-label="One row less">
+              −
+            </button>
             <input
+              appField
               id="setup-rows"
               type="number"
               inputmode="numeric"
@@ -68,7 +67,9 @@ const NUDGE_PX = 2;
               [value]="rows()"
               (input)="rows.set(+$any($event.target).value)"
             />
-            <button type="button" (click)="step('rows', 1)" aria-label="One row more">+</button>
+            <button type="button" appButton (click)="step('rows', 1)" aria-label="One row more">
+              +
+            </button>
           </div>
         </div>
         <p class="hint small">
@@ -76,13 +77,19 @@ const NUDGE_PX = 2;
           {{ limits.min }}–{{ limits.max }} each way.
         </p>
         @if (outside() > 0 && !sizeUnchanged()) {
-          <p class="warning" role="status">
+          <app-notice role="status">
             {{ outside() }} {{ outside() === 1 ? 'token is' : 'tokens are' }} outside the new size
             and will be moved to the edge.
-          </p>
+          </app-notice>
         }
         <div class="row">
-          <button type="button" class="primary" [disabled]="sizeUnchanged()" (click)="applySize()">
+          <button
+            type="button"
+            appButton
+            variant="primary"
+            [disabled]="sizeUnchanged()"
+            (click)="applySize()"
+          >
             Apply size
           </button>
         </div>
@@ -99,17 +106,13 @@ const NUDGE_PX = 2;
           </p>
         }
         <div class="row">
-          <label class="button file" [class.disabled]="uploading()">
+          <app-file-button accept="image/*" [busy]="uploading()" (chosen)="choosePicture($event)">
             {{ uploading() ? 'Uploading…' : background() ? 'Replace picture…' : 'Choose picture…' }}
-            <input
-              type="file"
-              accept="image/*"
-              [disabled]="uploading()"
-              (change)="choosePicture($any($event.target))"
-            />
-          </label>
+          </app-file-button>
           @if (background()) {
-            <button type="button" class="danger" (click)="removePicture()">Remove picture</button>
+            <button type="button" appButton variant="danger" (click)="removePicture()">
+              Remove picture
+            </button>
           }
         </div>
         @if (error()) {
@@ -128,6 +131,7 @@ const NUDGE_PX = 2;
           <form class="row" (submit)="$event.preventDefault(); applySquaresAcross()">
             <label for="squares-across">Squares across in the picture</label>
             <input
+              appField
               id="squares-across"
               class="short"
               type="number"
@@ -138,30 +142,58 @@ const NUDGE_PX = 2;
               [value]="squaresInput()"
               (input)="squaresInput.set(+$any($event.target).value)"
             />
-            <button type="submit">Apply</button>
+            <button type="submit" appButton>Apply</button>
           </form>
 
           <div class="row" role="group" aria-label="Picture size">
             <span>Size</span>
-            <button type="button" (click)="scaleBy(1 / 1.05)" title="5 % smaller">−5%</button>
-            <button type="button" (click)="scaleBy(1 / 1.005)" title="0.5 % smaller">−</button>
-            <button type="button" (click)="scaleBy(1.005)" title="0.5 % bigger">+</button>
-            <button type="button" (click)="scaleBy(1.05)" title="5 % bigger">+5%</button>
+            <button type="button" appButton (click)="scaleBy(1 / 1.05)" title="5 % smaller">
+              −5%
+            </button>
+            <button type="button" appButton (click)="scaleBy(1 / 1.005)" title="0.5 % smaller">
+              −
+            </button>
+            <button type="button" appButton (click)="scaleBy(1.005)" title="0.5 % bigger">+</button>
+            <button type="button" appButton (click)="scaleBy(1.05)" title="5 % bigger">+5%</button>
           </div>
 
           <div class="row">
             <span>Position</span>
             <div class="nudge" role="group" aria-label="Move the picture a little">
-              <button type="button" class="up" (click)="nudge(0, -1)" aria-label="Move up">
+              <button
+                type="button"
+                appButton
+                class="up"
+                (click)="nudge(0, -1)"
+                aria-label="Move up"
+              >
                 ↑
               </button>
-              <button type="button" class="left" (click)="nudge(-1, 0)" aria-label="Move left">
+              <button
+                type="button"
+                appButton
+                class="left"
+                (click)="nudge(-1, 0)"
+                aria-label="Move left"
+              >
                 ←
               </button>
-              <button type="button" class="down" (click)="nudge(0, 1)" aria-label="Move down">
+              <button
+                type="button"
+                appButton
+                class="down"
+                (click)="nudge(0, 1)"
+                aria-label="Move down"
+              >
                 ↓
               </button>
-              <button type="button" class="right" (click)="nudge(1, 0)" aria-label="Move right">
+              <button
+                type="button"
+                appButton
+                class="right"
+                (click)="nudge(1, 0)"
+                aria-label="Move right"
+              >
                 →
               </button>
             </div>
@@ -170,6 +202,7 @@ const NUDGE_PX = 2;
           <div class="row">
             <button
               type="button"
+              appButton
               (click)="resetPosition()"
               title="Put the picture in the top-left corner"
             >
@@ -177,6 +210,7 @@ const NUDGE_PX = 2;
             </button>
             <button
               type="button"
+              appButton
               (click)="fitSizeToPicture()"
               [title]="
                 'Set the map size to cover the whole picture (' +
@@ -216,7 +250,7 @@ const NUDGE_PX = 2;
         </label>
         <p class="hint small">0% hides the grid, e.g. when the picture has its own squares.</p>
       </section>
-    </aside>
+    </app-panel>
   `,
   styleUrl: './side-panel.scss',
 })
@@ -270,10 +304,7 @@ export class MapSetupPanel {
     conn.updateScene(conn.viewSceneId(), { background: bg });
   }
 
-  async choosePicture(input: HTMLInputElement): Promise<void> {
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
+  async choosePicture(file: File): Promise<void> {
     if (!file.type.startsWith('image/')) {
       this.error.set('Please choose a picture (JPG, PNG or WebP).');
       return;

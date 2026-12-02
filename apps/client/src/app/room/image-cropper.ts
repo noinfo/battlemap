@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 
 import type { CropRect } from '../core/api';
+import { UiButton } from '../ui/button';
 
 type DragMode = 'move' | 'resize';
 
@@ -21,6 +22,7 @@ type DragMode = 'move' | 'resize';
  */
 @Component({
   selector: 'app-image-cropper',
+  imports: [UiButton],
   template: `
     <p class="hint">
       Drag the frame to choose what’s shown on the token. Drag its corner to resize.
@@ -62,10 +64,11 @@ type DragMode = 'move' | 'resize';
     }
 
     <div class="actions">
-      <button type="button" (click)="cancelled.emit()">Cancel</button>
+      <button type="button" appButton (click)="cancelled.emit()">Cancel</button>
       <button
         type="button"
-        class="primary"
+        appButton
+        variant="primary"
         [disabled]="!natural()"
         (click)="confirmed.emit(crop())"
       >

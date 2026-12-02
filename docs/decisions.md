@@ -172,7 +172,7 @@ On the iPad, pinching was too sensitive: you overshot in both directions and nev
   that would suddenly cover the whole map for the players. Instead the options bar says "No fog on this map –
   everyone sees it" next to a "Cover map with fog" button.
 
-## D18 – Themes as CSS custom properties, one folder per theme _(proposed, 2026-12-02)_
+## D18 – Themes as CSS custom properties, one folder per theme (2026-12-02, implemented)
 
 Goal: adding a look must not touch other code, and new features must not need extra work per look.
 
@@ -207,3 +207,10 @@ Goal: adding a look must not touch other code, and new features must not need ex
   in every theme for review by eye.
 - Rejected: Angular Material theming (a large dependency and a different component set for a small app); a theme
   object in TypeScript (styles would have to be bound in every component).
+- **As built (2026-12-02):** about 60 tokens (`themes/paper-light/theme.css`; guide in `docs/theming.md`), including
+  toolbar colours (a dark bar with light panels, as in the Tavern mockup), a separate link colour and a focus colour
+  for bars, because one focus colour can't stand out on both a dark bar and light panels. Controls count as visible
+  when their fill _or_ their border reaches 3:1. Fields are a directive (`input[appField]`), because Angular
+  components can't render into `<input>`; the file chooser is its own component. The top bar sits above the other bars
+  and panels so its menu isn't covered. A content hash in the stylesheet address (`?v=`) keeps browsers from showing an
+  outdated theme after an update.

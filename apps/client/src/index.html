@@ -10,6 +10,21 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#24323f" />
+    <script>
+      // Apply the look chosen on this device before anything is drawn (no flash of the default
+      // look). The stylesheet is written into the head so the browser waits for it. See D18.
+      (function () {
+        try {
+          var t = localStorage.getItem('battlemap:theme');
+          if (t && /^[a-z0-9-]{1,40}$/.test(t) && t !== 'paper-light') {
+            document.documentElement.setAttribute('data-theme', t);
+            document.write(
+              '<link rel="stylesheet" id="theme-css" href="themes/' + t + '/theme.css" />',
+            );
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <app-root></app-root>

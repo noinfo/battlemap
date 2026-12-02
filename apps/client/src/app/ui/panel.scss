@@ -1,0 +1,74 @@
+// Side panels / bottom sheets – tokens only (D18).
+// Theme hooks: .ui-panel (--left/--right), .ui-panel__body, __header, __title, __close.
+.ui-panel {
+  display: flex;
+  z-index: 5;
+
+  &--right {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(var(--panel-width), 100%);
+  }
+
+  // Computers: a column next to the map (the map gets narrower, nothing is hidden).
+  &--left {
+    position: relative;
+    flex: none;
+    width: var(--panel-width);
+    z-index: 4;
+  }
+}
+
+.ui-panel__body {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden; // never scroll sideways – long content wraps instead
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-panel);
+  padding: 0.75rem 1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.ui-panel__header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ui-panel__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-panel__close {
+  margin-left: auto;
+}
+
+// Phones: bottom sheet.
+@media (max-width: 640px) {
+  .ui-panel--right,
+  .ui-panel--left {
+    position: absolute;
+    top: auto;
+    left: 0;
+    right: auto;
+    bottom: 0;
+    width: 100%;
+    max-height: var(--sheet-height);
+  }
+
+  .ui-panel__body {
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  }
+}

@@ -1,0 +1,18 @@
+// Boxed messages – tokens only (D18). Theme hooks: .ui-notice, .ui-notice--<tone>.
+.ui-notice {
+  display: block;
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-control);
+  font-size: 0.9rem;
+
+  &--warning {
+    background: var(--highlight-bg);
+    color: var(--highlight-text);
+  }
+
+  &--info {
+    background: var(--selected-bg);
+    color: var(--selected-text);
+  }
+}

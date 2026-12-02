@@ -11,6 +11,8 @@ import { Router, RouterLink } from '@angular/router';
 import { normalizeRoomName, randomRoomName, roomNameProblem } from '@battlemap/shared';
 import { ApiService } from '../core/api';
 import { IdentityService } from '../core/identity.service';
+import { ThemePicker } from '../theme/theme-picker';
+import { UI } from '../ui';
 
 /** Result of the "is this room name still free?" check while creating a room. */
 type NameStatus = 'idle' | 'checking' | 'free' | 'taken' | 'unknown';
@@ -19,14 +21,14 @@ const CHECK_DELAY_MS = 300;
 
 @Component({
   selector: 'app-home-page',
-  imports: [RouterLink],
+  imports: [RouterLink, ThemePicker, UI],
   template: `
     <main class="home">
       <h1>Battlemap</h1>
       <p class="lead">A shared battle mat for your online table.</p>
 
       @if (recentRooms().length > 0) {
-        <section class="card">
+        <app-card>
           <h2>Your rooms</h2>
           <p class="hint">Rooms you joined on this device. You come back as the same player.</p>
           <ul class="recent">
@@ -38,6 +40,9 @@ const CHECK_DELAY_MS = 300;
                 </a>
                 <button
                   type="button"
+                  appButton
+                  variant="quiet"
+                  iconOnly
                   class="remove"
                   (click)="removeRoom(room.roomId)"
                   [attr.aria-label]="'Remove ' + room.roomId + ' from this list'"
@@ -48,20 +53,23 @@ const CHECK_DELAY_MS = 300;
               </li>
             }
           </ul>
-        </section>
+        </app-card>
       }
 
-      <section class="card">
+      <app-card>
         <h2>Start a new table</h2>
         <p class="hint">Creates a new room. Share its link with your players.</p>
         @if (!creating()) {
-          <button type="button" class="primary" (click)="startCreate()">Create a room</button>
+          <button type="button" appButton variant="primary" (click)="startCreate()">
+            Create a room
+          </button>
         } @else {
           <form (submit)="$event.preventDefault(); createRoom()">
             <label for="new-room-name">Room name</label>
             <div class="row">
               <input
                 #newRoomInput
+                appField
                 id="new-room-name"
                 [value]="newName()"
                 (input)="onNewNameInput($any($event.target).value)"
@@ -73,6 +81,7 @@ const CHECK_DELAY_MS = 300;
               />
               <button
                 type="button"
+                appButton
                 class="suggest"
                 (click)="suggestName()"
                 title="Suggest another random name"
@@ -116,20 +125,23 @@ const CHECK_DELAY_MS = 300;
               }
             </div>
             <div class="actions">
-              <button type="button" (click)="cancelCreate()">Cancel</button>
-              <button type="submit" class="primary" [disabled]="!canCreate()">Create room</button>
+              <button type="button" appButton (click)="cancelCreate()">Cancel</button>
+              <button type="submit" appButton variant="primary" [disabled]="!canCreate()">
+                Create room
+              </button>
             </div>
           </form>
         }
-      </section>
+      </app-card>
 
-      <section class="card">
+      <app-card>
         <h2>Join a table</h2>
         <p class="hint">Got a link? Just open it. Or type the room name here.</p>
         <form (submit)="$event.preventDefault(); joinRoom()">
           <label for="room-id">Room name</label>
           <div class="row">
             <input
+              appField
               id="room-id"
               [value]="roomId()"
               (input)="roomId.set($any($event.target).value)"
@@ -137,13 +149,19 @@ const CHECK_DELAY_MS = 300;
               autocomplete="off"
               autocapitalize="off"
             />
-            <button type="submit">Join</button>
+            <button type="submit" appButton>Join</button>
           </div>
           @if (error()) {
             <p class="error" role="alert">{{ error() }}</p>
           }
         </form>
-      </section>
+      </app-card>
+
+      <app-card>
+        <h2>Look</h2>
+        <p class="hint">How the app looks on this device. Everyone can choose their own.</p>
+        <app-theme-picker />
+      </app-card>
     </main>
   `,
   styles: `
@@ -157,14 +175,10 @@ const CHECK_DELAY_MS = 300;
     }
     .lead {
       margin-top: 0;
-      color: var(--muted);
+      color: var(--text-muted);
     }
-    .card {
-      background: var(--surface);
-      border-radius: 12px;
-      padding: 1rem 1.25rem 1.25rem;
+    app-card {
       margin-top: 1rem;
-      box-shadow: var(--shadow);
     }
     h2 {
       font-size: 1.1rem;
@@ -172,7 +186,7 @@ const CHECK_DELAY_MS = 300;
     }
     .hint {
       margin: 0 0 0.75rem;
-      color: var(--muted);
+      color: var(--text-muted);
     }
     label {
       display: block;
@@ -206,22 +220,26 @@ const CHECK_DELAY_MS = 300;
       align-items: baseline;
       gap: 0 0.5rem;
       padding: 0.6rem 0.8rem;
-      border: 1px solid #b9b9b9;
-      border-radius: 8px;
+      border: var(--control-border-width) solid var(--control-border);
+      border-radius: var(--radius-control);
+      background: var(--surface);
       color: inherit;
       text-decoration: none;
     }
     .open:hover {
-      background: #f2f6ff;
-      border-color: var(--primary);
+      background: var(--selected-bg);
+      border-color: var(--selected-border);
+      color: var(--selected-text);
+    }
+    .open:hover .as {
+      color: inherit;
     }
     .as {
-      color: var(--muted);
+      color: var(--text-muted);
       font-size: 0.9rem;
     }
     .remove {
       min-width: 2.75rem;
-      color: var(--muted);
     }
     .error {
       color: var(--danger);
@@ -234,7 +252,7 @@ const CHECK_DELAY_MS = 300;
     .link {
       margin: 0.6rem 0 0;
       font-size: 0.9rem;
-      color: var(--muted);
+      color: var(--text-muted);
       overflow-wrap: anywhere;
     }
     .link strong {
@@ -243,10 +261,10 @@ const CHECK_DELAY_MS = 300;
     .status {
       margin: 0.25rem 0 0;
       font-size: 0.9rem;
-      color: var(--muted);
+      color: var(--text-muted);
     }
     .status.good {
-      color: #1b7a33;
+      color: var(--success-text);
     }
     .status.bad {
       color: var(--danger);

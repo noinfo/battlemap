@@ -1,61 +1,10 @@
-:root {
-  --text: #222;
-  --muted: #5f5f5f;
-  --surface: #ffffff;
-  --background: #f4f1ea;
-  --primary: #2f6fdb;
-  --danger: #b3261e;
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
-  color-scheme: light;
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html,
-body {
-  margin: 0;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
-  color: var(--text);
-  background: var(--background);
-}
-
-button,
-input {
-  font: inherit;
-}
-
-input {
-  padding: 0.55rem 0.7rem;
-  border: 1px solid #b9b9b9;
-  border-radius: 8px;
-}
-
-button {
-  padding: 0.55rem 0.9rem;
-  border: 1px solid #b9b9b9;
-  border-radius: 8px;
-  background: #f7f7f7;
-  cursor: pointer;
-  min-height: 2.5rem;
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  &.primary {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: #fff;
-    font-weight: 600;
-  }
-}
+// Global styles. Looks come from theme tokens only (D18):
+//  - themes/paper-light/theme.css: the default value of every token (other themes override them
+//    in their own folder, loaded at runtime – see app/theme/),
+//  - styles/fixed.css: colours that carry meaning and stay the same in every theme,
+//  - styles/base.scss: reset, type, focus ring,
+//  - app/ui/field.scss: fields (a directive can't bring its own styles).
+@use 'themes/paper-light/theme';
+@use 'styles/fixed';
+@use 'styles/base';
+@use 'app/ui/field';

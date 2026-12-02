@@ -12,9 +12,8 @@ import { TOKEN_SIZES, type Token } from '@battlemap/shared';
 import { ApiService } from '../core/api';
 import { PLAYER_COLORS } from '../core/identity.service';
 import { initials, type RoomConnection } from '../core/room-connection';
-import { Icon } from '../ui/icon';
+import { UI } from '../ui';
 import { ImageCropper } from './image-cropper';
-import { ColorPicker } from '../ui/color-picker';
 import { textColorOn } from '../ui/colors';
 import type { CropRect } from '../core/api';
 
@@ -26,22 +25,13 @@ const NOBODY = '';
  */
 @Component({
   selector: 'app-token-panel',
-  imports: [Icon, ImageCropper, ColorPicker],
+  imports: [UI, ImageCropper],
   template: `
-    <aside class="panel" [attr.aria-label]="isNew() ? 'Add a token' : 'Token'">
-      <header>
-        <h2>{{ isNew() ? 'Add a token' : readOnly() ? 'Token' : 'Edit token' }}</h2>
-        <button
-          type="button"
-          class="close"
-          (click)="closed.emit()"
-          title="Close"
-          aria-label="Close"
-        >
-          ✕
-        </button>
-      </header>
-
+    <app-panel
+      [heading]="isNew() ? 'Add a token' : readOnly() ? 'Token' : 'Edit token'"
+      width="21rem"
+      (closed)="closed.emit()"
+    >
       @if (readOnly()) {
         <p class="hint">
           This is <strong>{{ ownerName() ?? 'the GM' }}</strong>’s token{{
@@ -66,6 +56,7 @@ const NOBODY = '';
 
           <label for="token-name">Name</label>
           <input
+            appField
             id="token-name"
             [value]="name()"
             (input)="setName($any($event.target).value)"
@@ -94,17 +85,13 @@ const NOBODY = '';
                 A picture replaces the initials. You choose which square part is shown.
               </p>
               <div class="row">
-                <label class="button file" [class.disabled]="uploading()">
+                <app-file-button accept="image/*" [busy]="uploading()" (chosen)="choose($event)">
                   {{ uploading() ? 'Uploading…' : image() ? 'Change picture…' : 'Choose picture…' }}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    [disabled]="uploading()"
-                    (change)="choose($any($event.target))"
-                  />
-                </label>
+                </app-file-button>
                 @if (image()) {
-                  <button type="button" (click)="image.set(undefined)">Remove picture</button>
+                  <button type="button" appButton (click)="image.set(undefined)">
+                    Remove picture
+                  </button>
                 }
               </div>
             }
@@ -116,6 +103,7 @@ const NOBODY = '';
           @if (!image()) {
             <label for="token-label">Initials</label>
             <input
+              appField
               id="token-label"
               class="short"
               [value]="label()"
@@ -137,24 +125,25 @@ const NOBODY = '';
 
           <fieldset>
             <legend>Size</legend>
-            <div class="segmented">
+            <app-button-group label="Size" choice spaced>
               @for (s of sizes; track s) {
                 <button
                   type="button"
-                  [class.selected]="s === size()"
-                  [attr.aria-pressed]="s === size()"
+                  appButton
+                  [pressed]="s === size()"
                   (click)="size.set(s)"
                   [title]="s + ' × ' + s + ' squares'"
                 >
                   {{ s }}×{{ s }}
                 </button>
               }
-            </div>
+            </app-button-group>
           </fieldset>
 
           @if (connection().isGm()) {
             <label for="token-owner">Belongs to</label>
             <select
+              appField
               id="token-owner"
               [value]="ownerId()"
               (change)="ownerId.set($any($event.target).value)"
@@ -167,24 +156,32 @@ const NOBODY = '';
           }
 
           <div class="actions">
-            <button type="submit" class="primary" [disabled]="uploading() || pendingFile()">
+            <button
+              type="submit"
+              appButton
+              variant="primary"
+              [disabled]="uploading() || pendingFile()"
+            >
               {{ isNew() ? 'Put on the map' : 'Save changes' }}
             </button>
             @if (!isNew()) {
               <button
                 type="button"
+                appButton
                 (click)="duplicate()"
                 [disabled]="uploading()"
                 title="Put a copy next to it with the next number, e.g. Rat → Rat 1 → Rat 2. Press again for more."
               >
                 <app-icon name="copy" /> Duplicate
               </button>
-              <button type="button" class="danger" (click)="remove()">Delete token</button>
+              <button type="button" appButton variant="danger" (click)="remove()">
+                Delete token
+              </button>
             }
           </div>
         </form>
       }
-    </aside>
+    </app-panel>
   `,
   styleUrl: './token-panel.scss',
 })
@@ -243,10 +240,7 @@ export class TokenPanel {
   }
 
   /** A picture was chosen: show the cropper first. */
-  choose(input: HTMLInputElement): void {
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
+  choose(file: File): void {
     if (!file.type.startsWith('image/')) {
       this.uploadError.set('Please choose a picture (JPG, PNG or WebP).');
       return;

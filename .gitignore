@@ -9,3 +9,5 @@ coverage/
 /data/
 dist-bundle/
 /release/
+theme-screenshots/
+/apps/client/src/app/theme/themes.generated.ts

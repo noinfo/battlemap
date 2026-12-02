@@ -1,0 +1,25 @@
+// Hint bar – tokens only (D18). Theme hooks: .ui-hint-bar, .ui-hint-bar__text.
+.ui-hint-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+  font-size: 0.85rem;
+  color: var(--on-toolbar-muted);
+  background: var(--toolbar-bg);
+  background-image: var(--toolbar-texture);
+}
+
+.ui-hint-bar__text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .ui-hint-bar {
+    font-size: 0.8rem;
+    gap: 0.4rem;
+    padding-left: 0.5rem;
+  }
+}

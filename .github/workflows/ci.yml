@@ -27,6 +27,9 @@ jobs:
       - name: Check formatting
         run: npm run format:check
 
+      - name: Check styles and themes (tokens only, WCAG AA contrast – D18)
+        run: npm run check:styles && npm run check:themes
+
       - name: Build release
         run: ./scripts/package-release.sh
 

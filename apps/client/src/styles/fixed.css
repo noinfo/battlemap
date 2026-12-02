@@ -1,0 +1,26 @@
+/*
+ * Colours that carry meaning or belong to the map, not to the look: themes must not change them
+ * (the theme check rejects a theme that sets any of these). See D18.
+ */
+:root {
+  /* Ownership outline while holding a token – the same colours the board draws. */
+  --owner-mine: #1f9d3a;
+  --owner-other: #d32f2f;
+
+  /* Transparency checkerboard ("no colour" tokens and swatches). */
+  --checker-light: #ffffff;
+  --checker-dark: #d8d8d8;
+
+  /* Picture cropper: white frame, everything outside dimmed. */
+  --crop-frame: #ffffff;
+  --crop-outline: rgba(0, 0, 0, 0.5);
+  --crop-dim: rgba(0, 0, 0, 0.5);
+
+  /* Text field on the map (the map paper itself isn't themed). */
+  --map-editor-bg: rgba(255, 255, 255, 0.85);
+  --map-editor-border: #2f6fdb;
+
+  /* "Custom colour" swatch. */
+  --rainbow: conic-gradient(#ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);
+  --swatch-inner-ring: #ffffff;
+}

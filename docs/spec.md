@@ -135,11 +135,14 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 - **Everyone can edit it** (the GM sometimes delegates initiative to a player). All changes are undoable.
 - Planned: "Next turn" also clears the previous movement paths (T2.4).
 
-## App looks (themes) _(planned)_
+## App looks (themes)
 
 - Everyone can switch the look of the app (colours, fonts, buttons, panels), e.g. fantasy or sci-fi. The choice is
   per device and doesn't affect anyone else. Looks: **Paper light** (today's look, the default) and **Paper dark**, plus
   fantasy light, fantasy dark, sci-fi light and sci-fi dark.
+- Chosen under **"Look"**: a card on the start page and a menu in the room's top bar (each look with a small preview and
+  "Light"/"Dark"). The look is there right away on the next visit, without flashing the default first.
+- How to add a look: `docs/theming.md`.
 - Looks change the interface around the map, not the meaning of things: player colours, token colours, the ownership
   outline and warnings keep their colours in every look. The map itself (paper, grid, fog) is unchanged for now.
 - **Legibility and usability come first – no look may sacrifice them.** Every look must:

@@ -1,0 +1,12 @@
+{
+  "name": "Paper",
+  "description": "The plain default look in dark colours – easy on the eyes in a dark room.",
+  "scheme": "dark",
+  "order": 2,
+  "preview": {
+    "background": "#1b1d21",
+    "surface": "#25282d",
+    "accent": "#6aa5ff",
+    "text": "#e8e6e3"
+  }
+}

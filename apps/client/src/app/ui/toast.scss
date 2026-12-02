@@ -1,0 +1,30 @@
+// Toasts – tokens only (D18). Theme hooks: .ui-toast, .ui-toast__action.
+.ui-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 3rem;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  transform: translateX(-50%);
+  max-width: calc(100% - 2rem);
+  background: var(--toast-bg);
+  color: var(--on-toast);
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow);
+}
+
+.ui-toast__action {
+  margin-left: 0.75rem;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--toast-action);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--toast-action);
+  font-family: var(--font-label);
+  font-weight: 600;
+  text-transform: var(--label-case);
+  font-variant-caps: var(--label-variant);
+  letter-spacing: var(--label-spacing);
+}

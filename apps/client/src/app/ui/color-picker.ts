@@ -66,30 +66,30 @@ import { isHexColor, TRANSPARENT } from './colors';
       box-sizing: border-box;
     }
     .swatch.light {
-      border-color: #bbb;
+      border-color: var(--control-border);
     }
     .swatch.selected {
       border-color: var(--text);
-      box-shadow: 0 0 0 2px #fff inset;
+      box-shadow: 0 0 0 2px var(--swatch-inner-ring) inset;
     }
     .transparent {
-      background-color: #fff;
+      background-color: var(--checker-light);
       background-image:
-        linear-gradient(45deg, #ccc 25%, transparent 25%),
-        linear-gradient(-45deg, #ccc 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, #ccc 75%),
-        linear-gradient(-45deg, transparent 75%, #ccc 75%);
+        linear-gradient(45deg, var(--checker-dark) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--checker-dark) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--checker-dark) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--checker-dark) 75%);
       background-size: 10px 10px;
       background-position:
         0 0,
         0 5px,
         5px -5px,
         -5px 0;
-      border-color: #bbb;
+      border-color: var(--control-border);
     }
     .custom {
       display: inline-block;
-      background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+      background: var(--rainbow);
     }
     .custom input {
       position: absolute;

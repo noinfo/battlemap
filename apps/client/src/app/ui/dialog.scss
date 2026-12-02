@@ -1,0 +1,36 @@
+// Dialogs – tokens only (D18). Theme hooks: .ui-dialog, __backdrop, __box, __title, __actions.
+.ui-dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--backdrop);
+  z-index: 20;
+}
+
+.ui-dialog__box {
+  position: fixed;
+  z-index: 21;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(26rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius-card);
+  padding: 1rem 1.25rem 1.25rem;
+  box-shadow: var(--shadow-dialog);
+}
+
+.ui-dialog__title {
+  margin: 0 0 0.5rem;
+  font-size: 1.2rem;
+}
+
+.ui-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}

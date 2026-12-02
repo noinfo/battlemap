@@ -6,7 +6,11 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "themes": "node ../../scripts/generate-themes.mjs",
+    "prestart": "npm run themes",
+    "prebuild": "npm run themes",
+    "pretest": "npm run themes"
   },
   "private": true,
   "packageManager": "npm@10.9.9",

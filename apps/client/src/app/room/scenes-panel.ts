@@ -3,7 +3,7 @@ import { SCENE_NAME_MAX, type Scene } from '@battlemap/shared';
 import { ApiService } from '../core/api';
 import { initialBackground } from '../core/map-fit';
 import type { RoomConnection } from '../core/room-connection';
-import { Icon } from '../ui/icon';
+import { UI } from '../ui';
 
 /**
  * GM: the room's scenes (maps). Players always see the "live" scene; the GM can open another
@@ -11,21 +11,9 @@ import { Icon } from '../ui/icon';
  */
 @Component({
   selector: 'app-scenes-panel',
-  imports: [Icon],
+  imports: [UI],
   template: `
-    <aside class="panel" aria-label="Scenes">
-      <header>
-        <h2>Scenes</h2>
-        <button
-          type="button"
-          class="close"
-          (click)="closed.emit()"
-          title="Close"
-          aria-label="Close"
-        >
-          ✕
-        </button>
-      </header>
+    <app-panel heading="Scenes" (closed)="closed.emit()">
       <p class="hint">
         Everyone sees the <strong>live</strong> scene. Open another one to prepare it in private,
         then show it to everyone.
@@ -49,6 +37,7 @@ import { Icon } from '../ui/icon';
                 <form (submit)="$event.preventDefault(); finishRename(scene, nameInput.value)">
                   <input
                     #nameInput
+                    appField
                     [value]="scene.name"
                     [attr.maxlength]="maxName"
                     aria-label="Scene name"
@@ -62,16 +51,17 @@ import { Icon } from '../ui/icon';
               <span class="meta">
                 {{ scene.grid.cols }} × {{ scene.grid.rows }}
                 @if (scene.id === connection().activeSceneId()) {
-                  <span class="badge live-badge">Live</span>
+                  <app-badge tone="success">Live</app-badge>
                 }
                 @if (scene.id === connection().viewSceneId() && connection().isPreviewing()) {
-                  <span class="badge open-badge">Open here</span>
+                  <app-badge tone="info">Open here</app-badge>
                 }
               </span>
               <div class="actions">
                 @if (scene.id !== connection().viewSceneId()) {
                   <button
                     type="button"
+                    appButton
                     (click)="connection().previewScene(scene.id)"
                     [title]="
                       scene.id === connection().activeSceneId()
@@ -85,7 +75,8 @@ import { Icon } from '../ui/icon';
                 @if (scene.id !== connection().activeSceneId()) {
                   <button
                     type="button"
-                    class="primary"
+                    appButton
+                    variant="primary"
                     (click)="showToEveryone(scene)"
                     title="Everyone switches to this scene"
                   >
@@ -94,6 +85,7 @@ import { Icon } from '../ui/icon';
                 }
                 <button
                   type="button"
+                  appButton
                   (click)="renamingId.set(scene.id)"
                   [attr.aria-label]="'Rename ' + scene.name"
                   title="Rename"
@@ -102,7 +94,8 @@ import { Icon } from '../ui/icon';
                 </button>
                 <button
                   type="button"
-                  class="danger"
+                  appButton
+                  variant="danger"
                   [disabled]="connection().scenes().length <= 1"
                   (click)="remove(scene)"
                   [attr.aria-label]="'Delete ' + scene.name"
@@ -122,23 +115,19 @@ import { Icon } from '../ui/icon';
 
       <section class="new">
         <h3>New scene</h3>
-        <button type="button" (click)="createEmpty()"><app-icon name="plus" /> Empty grid</button>
-        <label class="button file" [class.disabled]="uploading()">
+        <button type="button" appButton (click)="createEmpty()">
+          <app-icon name="plus" /> Empty grid
+        </button>
+        <app-file-button accept="image/*" [busy]="uploading()" (chosen)="createFromPicture($event)">
           <app-icon name="plus" />
           {{ uploading() ? 'Uploading…' : 'From a map picture…' }}
-          <input
-            type="file"
-            accept="image/*"
-            [disabled]="uploading()"
-            (change)="createFromPicture($any($event.target))"
-          />
-        </label>
+        </app-file-button>
         @if (error()) {
           <p class="error" role="alert">{{ error() }}</p>
         }
         <p class="hint small">New scenes open here first, so you can set them up in private.</p>
       </section>
-    </aside>
+    </app-panel>
   `,
   styleUrl: './side-panel.scss',
 })
@@ -180,10 +169,7 @@ export class ScenesPanel {
     this.created.emit({ withPicture: false });
   }
 
-  async createFromPicture(input: HTMLInputElement): Promise<void> {
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
+  async createFromPicture(file: File): Promise<void> {
     if (!file.type.startsWith('image/')) {
       this.error.set('Please choose a picture (JPG, PNG or WebP).');
       return;

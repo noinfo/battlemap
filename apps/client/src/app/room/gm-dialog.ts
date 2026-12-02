@@ -1,6 +1,7 @@
 import { Component, inject, input, OnInit, output, signal } from '@angular/core';
 import { GM_PASSWORD_MIN_LENGTH } from '@battlemap/shared';
 import { ApiService, type GmResult } from '../core/api';
+import { UiButton, UiDialog, UiField } from '../ui';
 
 type Mode = 'loading' | 'claim' | 'login' | 'logged-in' | 'offline';
 
@@ -10,19 +11,17 @@ type Mode = 'loading' | 'claim' | 'login' | 'logged-in' | 'offline';
  */
 @Component({
   selector: 'app-gm-dialog',
+  imports: [UiDialog, UiButton, UiField],
   template: `
-    <div class="backdrop" (click)="closed.emit()"></div>
-    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="gm-title">
-      <h2 id="gm-title">Game master</h2>
-
+    <app-dialog heading="Game master" (closed)="closed.emit()">
       @switch (mode()) {
         @case ('loading') {
           <p>Checking this room…</p>
         }
         @case ('offline') {
           <p>The server can’t be reached right now. Please try again in a moment.</p>
-          <div class="actions">
-            <button type="button" (click)="closed.emit()">Close</button>
+          <div class="ui-dialog__actions">
+            <button type="button" appButton (click)="closed.emit()">Close</button>
           </div>
         }
         @case ('logged-in') {
@@ -30,9 +29,9 @@ type Mode = 'loading' | 'claim' | 'login' | 'logged-in' | 'offline';
             You are the GM in this room. You can edit and delete every token, decide who a token
             belongs to, and clear all drawings.
           </p>
-          <div class="actions">
-            <button type="button" (click)="logout()">Stop being GM on this device</button>
-            <button type="button" class="primary" (click)="closed.emit()">Done</button>
+          <div class="ui-dialog__actions">
+            <button type="button" appButton (click)="logout()">Stop being GM on this device</button>
+            <button type="button" appButton variant="primary" (click)="closed.emit()">Done</button>
           </div>
         }
         @default {
@@ -48,6 +47,7 @@ type Mode = 'loading' | 'claim' | 'login' | 'logged-in' | 'offline';
             <label for="gm-password">GM password</label>
             <div class="row">
               <input
+                appField
                 id="gm-password"
                 [type]="showPassword() ? 'text' : 'password'"
                 [value]="password()"
@@ -57,8 +57,9 @@ type Mode = 'loading' | 'claim' | 'login' | 'logged-in' | 'offline';
               />
               <button
                 type="button"
+                appButton
                 (click)="showPassword.set(!showPassword())"
-                [attr.aria-pressed]="showPassword()"
+                [pressed]="showPassword()"
                 title="Show or hide the password"
               >
                 {{ showPassword() ? 'Hide' : 'Show' }}
@@ -70,18 +71,43 @@ type Mode = 'loading' | 'claim' | 'login' | 'logged-in' | 'offline';
             @if (error()) {
               <p class="error" role="alert">{{ error() }}</p>
             }
-            <div class="actions">
-              <button type="button" (click)="closed.emit()">Cancel</button>
-              <button type="submit" class="primary" [disabled]="busy()">
+            <div class="ui-dialog__actions">
+              <button type="button" appButton (click)="closed.emit()">Cancel</button>
+              <button type="submit" appButton variant="primary" [disabled]="busy()">
                 {{ mode() === 'claim' ? 'Set password & become GM' : 'Log in as GM' }}
               </button>
             </div>
           </form>
         }
       }
-    </section>
+    </app-dialog>
   `,
-  styleUrl: './dialog.scss',
+  styles: `
+    form {
+      display: grid;
+      gap: 0.4rem;
+    }
+    label {
+      font-weight: 600;
+    }
+    .row {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .row input {
+      flex: 1;
+      min-width: 0;
+    }
+    .hint {
+      color: var(--text-muted);
+      margin: 0;
+      font-size: 0.9rem;
+    }
+    .error {
+      color: var(--danger);
+      margin: 0;
+    }
+  `,
 })
 export class GmDialog implements OnInit {
   readonly roomId = input.required<string>();

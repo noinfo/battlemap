@@ -1,0 +1,106 @@
+/*
+ * Fantasy dark – the Tavern look by candlelight: deep plum, dark wood and gold (based on the
+ * "Tavern" mockup with a little of "Arcane", docs/mockups). Fonts: Literata (text) and Cinzel (headings), SIL Open Font License,
+ * see fonts/OFL-*.txt. D18.
+ */
+@font-face {
+  font-family: 'Literata';
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/literata-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Literata';
+  font-weight: 700;
+  font-display: swap;
+  src: url('fonts/literata-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Cinzel';
+  font-weight: 600;
+  font-display: swap;
+  src: url('fonts/cinzel-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Cinzel';
+  font-weight: 700;
+  font-display: swap;
+  src: url('fonts/cinzel-latin-700-normal.woff2') format('woff2');
+}
+
+:root[data-theme='fantasy-dark'] {
+  color-scheme: dark;
+
+  --app-bg: #1a1420;
+  --surface: #251b2c;
+  --surface-alt: #2c2135;
+  --surface-sunken: #201727;
+  --surface-translucent: rgba(37, 27, 44, 0.95);
+  --divider: #3e3049;
+  --border-subtle: #47384f;
+
+  --toolbar-bg: #130e18;
+  --on-toolbar: #f0e4cf;
+  --on-toolbar-muted: #cbb9a6;
+
+  --text: #efe5d3;
+  --text-muted: #c4b5c7;
+  --link: #f0c869;
+
+  --control-bg: #33263d;
+  --control-text: #efe5d3;
+  --control-border: #9d87ad;
+  --control-hover-bg: #3e2f49;
+  --field-bg: #1c1522;
+
+  --accent: #e0b04a;
+  --on-accent: #1c1206;
+  --focus-ring: #f0c869;
+  --focus-ring-toolbar: #f0c869;
+
+  --selected-bg: #e0b04a;
+  --selected-text: #1c1206;
+  --selected-border: #f6dc95;
+
+  --highlight-bg: #5c3f12;
+  --highlight-text: #ffe1a0;
+  --highlight-border: #e0b04a;
+
+  --success-bg: #1f3a24;
+  --success-text: #a6dfa0;
+
+  --danger: #ff9a8a;
+  --on-danger: #2a0c08;
+
+  --info-bg: #6b2a4f;
+  --on-info: #fff3f8;
+
+  --toast-bg: #efe5d3;
+  --on-toast: #1a1420;
+  --toast-action: #7a2318;
+
+  /* On dark surfaces the fog-coloured button would vanish – a light fog grey instead. */
+  --fog-ui-bg: #cfd4dc;
+  --on-fog-ui: #15181c;
+
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-panel: 0 0 10px rgba(0, 0, 0, 0.5);
+  --shadow-dialog: 0 8px 28px rgba(0, 0, 0, 0.65);
+  --backdrop: rgba(8, 4, 12, 0.6);
+
+  --radius-control: 4px;
+  --radius-card: 8px;
+  --radius-sheet: 10px;
+
+  --font-ui: 'Literata', Georgia, 'Times New Roman', serif;
+  --font-heading: 'Cinzel', 'Literata', Georgia, serif;
+  --font-label: var(--font-ui);
+  --label-variant: small-caps;
+  --label-spacing: 0.02em;
+  --heading-weight: 700;
+}
+
+/* A gold seam under the dark bar. */
+:root[data-theme='fantasy-dark'] .ui-toolbar--main {
+  border-bottom: 2px solid var(--highlight-border);
+}

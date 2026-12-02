@@ -32,9 +32,9 @@ import { InitiativePanel } from '../room/initiative-panel';
 import { MapSetupPanel } from '../room/map-setup-panel';
 import { ScenesPanel } from '../room/scenes-panel';
 import { TokenPanel } from '../room/token-panel';
-import { ColorPicker } from '../ui/color-picker';
+import { type BadgeTone, UI } from '../ui';
 import { isHexColor } from '../ui/colors';
-import { Icon } from '../ui/icon';
+import { ThemeMenu } from '../theme/theme-menu';
 
 const DRAW_SETTINGS_KEY = 'battlemap:draw-settings';
 
@@ -99,8 +99,8 @@ const SHAPE_HINTS: Record<StrokeShape, string> = {
     MapSetupPanel,
     ScenesPanel,
     InitiativePanel,
-    ColorPicker,
-    Icon,
+    ThemeMenu,
+    UI,
   ],
   templateUrl: './room-page.html',
   styleUrl: './room-page.scss',
@@ -446,6 +446,10 @@ export class RoomPage implements OnDestroy {
       case 'disconnected':
         return 'Reconnecting…';
     }
+  }
+
+  statusTone(conn: RoomConnection): BadgeTone {
+    return conn.status() === 'connected' ? (conn.synced() ? 'success' : 'neutral') : 'highlight';
   }
 
   statusHint(conn: RoomConnection): string {

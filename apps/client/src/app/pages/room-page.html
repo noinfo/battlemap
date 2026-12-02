@@ -5,14 +5,15 @@
   </main>
 } @else if (connection(); as conn) {
   <div class="room">
-    <header class="toolbar">
+    <app-toolbar variant="main" role="banner">
       <button
         type="button"
+        appButton
         aria-label="Leave room"
         (click)="leave()"
         title="Back to the start page, e.g. to switch rooms. Your tokens stay on the map and you can come back any time."
       >
-        <app-icon name="leave" /><span class="btn-label"> Leave room</span>
+        <app-icon name="leave" /><span class="ui-button__label"> Leave room</span>
       </button>
 
       <span class="room-name" title="Room name – share the link from your address bar">
@@ -32,7 +33,9 @@
           >
             {{ player.user.name }}
             @if (player.isGm) {
-              <span class="gm-badge" title="Game master"><app-icon name="crown" /> GM</span>
+              <app-badge tone="highlight" title="Game master"
+                ><app-icon name="crown" /> GM</app-badge
+              >
             }
             @if (player.user.id === conn.me.id) {
               (you)
@@ -41,8 +44,11 @@
         }
       </ul>
 
+      <app-theme-menu />
+
       <button
         type="button"
+        appButton
         [class.gm-active]="conn.isGm()"
         [attr.aria-label]="conn.isGm() ? 'You’re GM' : 'GM login'"
         (click)="gmDialogOpen.set(true)"
@@ -52,59 +58,57 @@
             : 'Log in as game master (GM) with the room’s GM password'
         "
       >
-        <app-icon name="crown" /><span class="btn-label">
+        <app-icon name="crown" /><span class="ui-button__label">
           {{ conn.isGm() ? 'You’re GM' : 'GM login' }}</span
         >
       </button>
 
-      <span
-        class="status"
-        [class]="'status ' + conn.status()"
-        role="status"
-        [title]="statusHint(conn)"
-      >
+      <app-badge class="status" [tone]="statusTone(conn)" role="status" [title]="statusHint(conn)">
         {{ statusLabel(conn) }}
-      </span>
-    </header>
+      </app-badge>
+    </app-toolbar>
 
-    <nav class="toolbar tools" aria-label="Tools">
-      <div class="segmented" role="group" aria-label="Tool">
+    <app-toolbar variant="tools" role="navigation" aria-label="Tools">
+      <app-button-group label="Tool">
         @for (t of visibleTools(); track t.id) {
           <button
             type="button"
-            [class.selected]="tool() === t.id"
-            [attr.aria-pressed]="tool() === t.id"
+            appButton
+            [pressed]="tool() === t.id"
             [title]="t.title"
             (click)="selectTool(t.id)"
           >
             <app-icon [name]="t.id" /> {{ t.label }}
           </button>
         }
-      </div>
+      </app-button-group>
 
-      <div class="group" role="group" aria-label="Undo">
+      <app-button-group label="Undo">
         <button
           type="button"
+          appButton
           aria-label="Undo"
           [disabled]="!conn.canUndo()"
           (click)="conn.undo()"
           title="Undo your last change (Ctrl+Z)"
         >
-          <app-icon name="undo" /><span class="btn-label"> Undo</span>
+          <app-icon name="undo" /><span class="ui-button__label"> Undo</span>
         </button>
         <button
           type="button"
+          appButton
           aria-label="Redo"
           [disabled]="!conn.canRedo()"
           (click)="conn.redo()"
           title="Redo what you just undid (Ctrl+Shift+Z)"
         >
-          <app-icon name="redo" /><span class="btn-label"> Redo</span>
+          <app-icon name="redo" /><span class="ui-button__label"> Redo</span>
         </button>
-      </div>
+      </app-button-group>
 
       <button
         type="button"
+        appButton
         (click)="openNewToken()"
         title="Put a new token on the map – for your character, a familiar, a summon…"
       >
@@ -113,12 +117,12 @@
 
       <button
         type="button"
+        appButton
         class="initiative-button"
         [attr.aria-label]="
           currentTurnName() ? 'Initiative – ' + currentTurnName() + '’s turn' : 'Initiative'
         "
-        [class.selected]="initiativeOpen()"
-        [attr.aria-pressed]="initiativeOpen()"
+        [pressed]="initiativeOpen()"
         (click)="toggleInitiative()"
         [title]="
           currentTurnName()
@@ -128,17 +132,17 @@
       >
         <app-icon name="initiative" />
         @if (currentTurnName(); as who) {
-          <span class="turn-name">{{ who }}</span>
+          <app-badge tone="highlight" class="turn-name">{{ who }}</app-badge>
         } @else {
-          <span class="btn-label"> Initiative</span>
+          <span class="ui-button__label"> Initiative</span>
         }
       </button>
 
       @if (conn.isGm()) {
         <button
           type="button"
-          [class.selected]="sidePanel() === 'scenes'"
-          [attr.aria-pressed]="sidePanel() === 'scenes'"
+          appButton
+          [pressed]="sidePanel() === 'scenes'"
           (click)="toggleSidePanel('scenes')"
           title="GM: maps of this room – create, prepare in private, show to everyone"
         >
@@ -146,8 +150,8 @@
         </button>
         <button
           type="button"
-          [class.selected]="sidePanel() === 'setup'"
-          [attr.aria-pressed]="sidePanel() === 'setup'"
+          appButton
+          [pressed]="sidePanel() === 'setup'"
           (click)="toggleSidePanel('setup')"
           title="GM: map size, map picture, lining it up with the grid, grid lines"
         >
@@ -155,6 +159,7 @@
         </button>
         <button
           type="button"
+          appButton
           (click)="clearDrawings(conn)"
           [disabled]="conn.clearableStrokes() === 0"
           title="GM: remove all drawings from the map (can be undone). Drawings under the fog stay – erase those with the eraser."
@@ -162,38 +167,39 @@
           <app-icon name="trash" /> Clear drawings
         </button>
       }
-    </nav>
+    </app-toolbar>
 
     @if (tool() === 'draw') {
-      <div class="toolbar options" role="toolbar" aria-label="Drawing options">
+      <app-toolbar variant="options" role="toolbar" aria-label="Drawing options">
         @if (conn.isGm()) {
-          <div class="segmented fog-layer" role="group" aria-label="Above or under the fog">
+          <app-button-group label="Above or under the fog" choice class="fog-layer">
             <button
               type="button"
-              [class.selected]="!drawUnderFog()"
-              [attr.aria-pressed]="!drawUnderFog()"
+              appButton
+              [pressed]="!drawUnderFog()"
               aria-label="Above fog"
               title="Above the fog: everyone sees it right away, like on the battle mat"
               (click)="drawUnderFog.set(false)"
             >
-              <app-icon name="eye" /><span class="btn-label"> Above fog</span>
+              <app-icon name="eye" /><span class="ui-button__label"> Above fog</span>
             </button>
             <button
               type="button"
+              appButton
               class="under"
-              [class.selected]="drawUnderFog()"
-              [attr.aria-pressed]="drawUnderFog()"
+              [pressed]="drawUnderFog()"
               aria-label="Under fog"
               title="GM: under the fog – players only see it where you reveal the map, e.g. traps, secret doors, room details"
               (click)="drawUnderFog.set(true)"
             >
-              <app-icon name="eye-off" /><span class="btn-label"> Under fog</span>
+              <app-icon name="eye-off" /><span class="ui-button__label"> Under fog</span>
             </button>
-          </div>
+          </app-button-group>
           @if (drawUnderFog() && !conn.fogEnabled()) {
             <span class="options-note">No fog on this map – everyone sees it.</span>
             <button
               type="button"
+              appButton
               (click)="setFog(conn, true)"
               title="Cover the whole map with fog – then reveal what the players may see (Fog tool)"
             >
@@ -201,27 +207,27 @@
             </button>
           }
         }
-        <div class="segmented" role="group" aria-label="Shape">
+        <app-button-group label="Shape" choice>
           @for (sh of shapes; track sh.id) {
             <button
               type="button"
-              [class.selected]="drawShape() === sh.id"
-              [attr.aria-pressed]="drawShape() === sh.id"
+              appButton
+              [pressed]="drawShape() === sh.id"
               [attr.aria-label]="sh.label"
               [title]="sh.title"
               (click)="drawShape.set(sh.id)"
             >
-              <app-icon [name]="sh.id" /><span class="btn-label"> {{ sh.label }}</span>
+              <app-icon [name]="sh.id" /><span class="ui-button__label"> {{ sh.label }}</span>
             </button>
           }
-        </div>
+        </app-button-group>
 
         @if (drawShape() !== 'free' && !isText()) {
           <button
             type="button"
+            appButton
             class="snap-toggle"
-            [class.selected]="snap()"
-            [attr.aria-pressed]="snap()"
+            [pressed]="snap()"
             [title]="
               snap()
                 ? 'Snapping is on: corners, ends and centres jump to grid lines and the middle of squares. Click to draw freely.'
@@ -241,12 +247,12 @@
           (valueChange)="penColor.set($event)"
         />
 
-        <div class="segmented" role="group" aria-label="Line width">
+        <app-button-group label="Line width" choice>
           @for (w of penWidths; track w.value) {
             <button
               type="button"
-              [class.selected]="penWidth() === w.value"
-              [attr.aria-pressed]="penWidth() === w.value"
+              appButton
+              [pressed]="penWidth() === w.value"
               [attr.aria-label]="isText() ? w.label + ' text' : w.label + ' line'"
               [title]="isText() ? w.label + ' text' : w.label + ' line'"
               (click)="penWidth.set(w.value)"
@@ -258,14 +264,14 @@
               }
             </button>
           }
-        </div>
+        </app-button-group>
 
         @if (isAreaShape()) {
-          <div class="segmented" role="group" aria-label="Fill">
+          <app-button-group label="Fill" choice>
             <button
               type="button"
-              [class.selected]="!drawFill()"
-              [attr.aria-pressed]="!drawFill()"
+              appButton
+              [pressed]="!drawFill()"
               title="Only the outline"
               (click)="drawFill.set(false)"
             >
@@ -273,8 +279,8 @@
             </button>
             <button
               type="button"
-              [class.selected]="drawFill()"
-              [attr.aria-pressed]="drawFill()"
+              appButton
+              [pressed]="drawFill()"
               title="Filled (see-through, so tokens and the grid stay visible)"
               (click)="drawFill.set(true)"
             >
@@ -285,61 +291,62 @@
               ></span>
               Filled
             </button>
-          </div>
+          </app-button-group>
         }
-      </div>
+      </app-toolbar>
     }
 
     @if (tool() === 'fog' && conn.isGm()) {
-      <div class="toolbar options" role="toolbar" aria-label="Fog options">
+      <app-toolbar variant="options" role="toolbar" aria-label="Fog options">
         @if (!conn.fogEnabled()) {
           <span class="options-note">This map has no fog.</span>
           <button
             type="button"
-            class="primary"
+            appButton
+            variant="primary"
             (click)="setFog(conn, true)"
             title="Cover the whole map with fog – then reveal what the players may see"
           >
             <app-icon name="fog" /> Cover map with fog
           </button>
         } @else {
-          <div class="segmented" role="group" aria-label="Reveal or hide">
+          <app-button-group label="Reveal or hide" choice>
             @for (m of fogModes; track m.id) {
               <button
                 type="button"
-                [class.selected]="fogMode() === m.id"
-                [attr.aria-pressed]="fogMode() === m.id"
+                appButton
+                [pressed]="fogMode() === m.id"
                 [attr.aria-label]="m.label"
                 [title]="m.title"
                 (click)="fogMode.set(m.id)"
               >
-                <app-icon [name]="m.icon" /><span class="btn-label"> {{ m.label }}</span>
+                <app-icon [name]="m.icon" /><span class="ui-button__label"> {{ m.label }}</span>
               </button>
             }
-          </div>
+          </app-button-group>
 
-          <div class="segmented" role="group" aria-label="Fog shape">
+          <app-button-group label="Fog shape" choice>
             @for (sh of fogShapes; track sh.id) {
               <button
                 type="button"
-                [class.selected]="fogShape() === sh.id"
-                [attr.aria-pressed]="fogShape() === sh.id"
+                appButton
+                [pressed]="fogShape() === sh.id"
                 [attr.aria-label]="sh.label"
                 [title]="sh.title"
                 (click)="fogShape.set(sh.id)"
               >
-                <app-icon [name]="sh.icon" /><span class="btn-label"> {{ sh.label }}</span>
+                <app-icon [name]="sh.icon" /><span class="ui-button__label"> {{ sh.label }}</span>
               </button>
             }
-          </div>
+          </app-button-group>
 
           @if (fogShape() === 'free') {
-            <div class="segmented" role="group" aria-label="Brush size">
+            <app-button-group label="Brush size" choice>
               @for (b of fogBrushes; track b.value) {
                 <button
                   type="button"
-                  [class.selected]="fogBrush() === b.value"
-                  [attr.aria-pressed]="fogBrush() === b.value"
+                  appButton
+                  [pressed]="fogBrush() === b.value"
                   [attr.aria-label]="b.label"
                   [title]="b.label"
                   (click)="fogBrush.set(b.value)"
@@ -347,13 +354,13 @@
                   <span class="brush-dot" [style.width.px]="b.dot" [style.height.px]="b.dot"></span>
                 </button>
               }
-            </div>
+            </app-button-group>
           } @else {
             <button
               type="button"
+              appButton
               class="snap-toggle"
-              [class.selected]="snap()"
-              [attr.aria-pressed]="snap()"
+              [pressed]="snap()"
               [title]="
                 snap()
                   ? 'Snapping is on: corners and centres jump to grid lines and the middle of squares. Click to place freely.'
@@ -367,9 +374,9 @@
 
           <button
             type="button"
+            appButton
             class="snap-toggle"
-            [class.selected]="fogAsPlayer()"
-            [attr.aria-pressed]="fogAsPlayer()"
+            [pressed]="fogAsPlayer()"
             aria-label="See as players"
             [title]="
               fogAsPlayer()
@@ -378,38 +385,41 @@
             "
             (click)="fogAsPlayer.set(!fogAsPlayer())"
           >
-            <app-icon name="eye" /><span class="btn-label"> See as players</span>
+            <app-icon name="eye" /><span class="ui-button__label"> See as players</span>
           </button>
 
-          <div class="group" role="group" aria-label="Whole map">
+          <app-button-group label="Whole map">
             <button
               type="button"
+              appButton
               aria-label="Reveal all"
               title="Reveal the whole map (can be undone)"
               (click)="revealAllFog(conn)"
             >
-              <app-icon name="eye" /><span class="btn-label"> Reveal all</span>
+              <app-icon name="eye" /><span class="ui-button__label"> Reveal all</span>
             </button>
             <button
               type="button"
+              appButton
               aria-label="Cover all"
               title="Cover the whole map with fog again (can be undone)"
               (click)="coverAllFog(conn)"
             >
-              <app-icon name="fog" /><span class="btn-label"> Cover all</span>
+              <app-icon name="fog" /><span class="ui-button__label"> Cover all</span>
             </button>
-          </div>
+          </app-button-group>
 
           <button
             type="button"
+            appButton
             aria-label="Fog off"
             title="Switch fog off for this map – everyone sees everything. What you revealed is kept if you switch it on again."
             (click)="setFog(conn, false)"
           >
-            <app-icon name="trash" /><span class="btn-label"> Fog off</span>
+            <app-icon name="trash" /><span class="ui-button__label"> Fog off</span>
           </button>
         }
-      </div>
+      </app-toolbar>
     }
 
     <div class="stage-area">
@@ -469,10 +479,12 @@
             You’re preparing <strong>{{ conn.scene().name }}</strong> – players still see
             <strong>{{ conn.activeScene().name }}</strong>.
           </span>
-          <button type="button" class="primary" (click)="showSceneToEveryone(conn)">
+          <button type="button" appButton variant="primary" (click)="showSceneToEveryone(conn)">
             Show to everyone
           </button>
-          <button type="button" (click)="conn.previewScene(null)">Back to live scene</button>
+          <button type="button" appButton (click)="conn.previewScene(null)">
+            Back to live scene
+          </button>
         </div>
       }
 
@@ -504,8 +516,8 @@
       }
     </div>
 
-    <div class="hint-bar">
-      <p class="hint-text">
+    <app-hint-bar>
+      <p class="ui-hint-bar__text">
         {{ hint() }}
         @if (tool() === 'move') {
           <span class="wide-only"
@@ -519,6 +531,8 @@
         <div class="zoom-control" role="group" aria-label="Zoom">
           <button
             type="button"
+            appButton
+            iconOnly
             aria-label="Zoom out"
             title="Zoom out (key: −)"
             [disabled]="b.zoom() <= minZoom"
@@ -531,6 +545,8 @@
           }}</span>
           <button
             type="button"
+            appButton
+            iconOnly
             aria-label="Zoom in"
             title="Zoom in (key: +)"
             [disabled]="b.zoom() >= maxZoom"
@@ -540,34 +556,33 @@
           </button>
           <button
             type="button"
+            appButton
             aria-label="Normal size"
             title="Back to normal size, 100 % (key: 0)"
             [disabled]="isDefaultZoom(b.zoom())"
             (click)="b.resetZoom()"
           >
-            <app-icon name="zoom-reset" /><span class="btn-label"> 100 %</span>
+            <app-icon name="zoom-reset" /><span class="ui-button__label"> 100 %</span>
           </button>
           <button
             type="button"
+            appButton
             aria-label="Whole map"
             title="Show the whole map"
             (click)="b.showWholeMap()"
           >
-            <app-icon name="fit-map" /><span class="btn-label"> Whole map</span>
+            <app-icon name="fit-map" /><span class="ui-button__label"> Whole map</span>
           </button>
         </div>
       }
-    </div>
+    </app-hint-bar>
 
     @if (toast(); as t) {
-      <div class="toast" role="status">
-        {{ t.message }}
-        @if (t.action) {
-          <button type="button" class="toast-action" (click)="runToastAction()">
-            {{ t.action.label }}
-          </button>
-        }
-      </div>
+      <app-toast
+        [message]="t.message"
+        [actionLabel]="t.action?.label"
+        (action)="runToastAction()"
+      />
     }
 
     @if (gmDialogOpen()) {
@@ -581,41 +596,44 @@
   </div>
 } @else {
   <main class="center">
-    <form class="card join" (submit)="$event.preventDefault(); join()">
-      <h1>Join the table</h1>
-      <p class="hint">
-        Room <strong>{{ roomId() }}</strong>
-      </p>
+    <app-card class="join">
+      <form (submit)="$event.preventDefault(); join()">
+        <h1>Join the table</h1>
+        <p class="hint">
+          Room <strong>{{ roomId() }}</strong>
+        </p>
 
-      <label for="player-name">Your name</label>
-      <input
-        id="player-name"
-        [value]="name()"
-        (input)="name.set($any($event.target).value)"
-        placeholder="e.g. Anna"
-        autocomplete="nickname"
-        maxlength="30"
-        required
-      />
+        <label for="player-name">Your name</label>
+        <input
+          id="player-name"
+          appField
+          [value]="name()"
+          (input)="name.set($any($event.target).value)"
+          placeholder="e.g. Anna"
+          autocomplete="nickname"
+          maxlength="30"
+          required
+        />
 
-      <fieldset>
-        <legend>Your colour</legend>
-        <div class="swatches">
-          @for (c of colors; track c) {
-            <button
-              type="button"
-              class="swatch"
-              [style.background]="c"
-              [class.selected]="c === color()"
-              [attr.aria-pressed]="c === color()"
-              [attr.aria-label]="'Colour ' + c"
-              (click)="color.set(c)"
-            ></button>
-          }
-        </div>
-      </fieldset>
+        <fieldset>
+          <legend>Your colour</legend>
+          <div class="swatches">
+            @for (c of colors; track c) {
+              <button
+                type="button"
+                class="swatch"
+                [style.background]="c"
+                [class.selected]="c === color()"
+                [attr.aria-pressed]="c === color()"
+                [attr.aria-label]="'Colour ' + c"
+                (click)="color.set(c)"
+              ></button>
+            }
+          </div>
+        </fieldset>
 
-      <button type="submit" class="primary" [disabled]="!name().trim()">Join</button>
-    </form>
+        <button type="submit" appButton variant="primary" [disabled]="!name().trim()">Join</button>
+      </form>
+    </app-card>
   </main>
 }

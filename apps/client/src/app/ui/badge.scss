@@ -1,0 +1,40 @@
+// Pills – tokens only (D18). Theme hooks: .ui-badge, .ui-badge--<tone>.
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  border-radius: var(--radius-pill);
+  padding: 0.05rem 0.5rem;
+  font-family: var(--font-label);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: var(--label-case);
+  font-variant-caps: var(--label-variant);
+  letter-spacing: var(--label-spacing);
+  white-space: nowrap;
+
+  &--neutral {
+    background: var(--surface-sunken);
+    color: var(--text);
+  }
+
+  &--highlight {
+    background: var(--highlight-bg);
+    color: var(--highlight-text);
+  }
+
+  &--success {
+    background: var(--success-bg);
+    color: var(--success-text);
+  }
+
+  &--info {
+    background: var(--selected-bg);
+    color: var(--selected-text);
+  }
+
+  &--danger {
+    background: var(--danger);
+    color: var(--on-danger);
+  }
+}

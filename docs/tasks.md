@@ -1,4 +1,4 @@
-# Battlemap – Task Plan (v0.10, 2026-12-02)
+# Battlemap – Task Plan (v0.11, 2026-12-02)
 
 See `docs/decisions.md` for the decisions behind the stack. Mirrored in the claude.ai project as `plan/tasks.md`.
 Live: https://battlemap.noinfo.de · Legend: `[x]` done · `[ ]` open · `[~]` partly done · _(later)_ deferred
@@ -11,8 +11,9 @@ Work through these in order:
 2. ~~**Fog of war:** T2.5 fog → T2.2 GM drawing layer under/above fog~~ ✅ 2026-12-02
 3. ~~**Ping:** T1.12 ping/pointer with fade-out~~ ✅ 2026-12-02
 4. ~~**Movement paths:** T2.4~~ – moved to _later_ (2026-12-02)
-5. **App looks (themes):** last version before theming tagged `v0.9-before-themes` (to go back if needed) · Phase 6 – T6.1 tokens → T6.2 shared UI components → T6.2b UI gallery → T6.3 guardrail → T6.4 theme
-   loader → T6.5 picker → T6.6 theme check → T6.7 first themes (planned 2026-12-02, D18)
+5. **App looks (themes):** last version before theming tagged `v0.9-before-themes` (to go back if needed) · Phase 6 –
+   ~~T6.1 tokens → T6.2 shared UI components → T6.2b UI gallery → T6.3 guardrail → T6.4 theme loader → T6.5 picker →
+   T6.6 theme check~~ ✅ 2026-12-02 → **T6.7 fine-tune the six themes** (first drafts are in)
 
 Alongside: **iPads must work well** (T1.13) – check every new feature with touch on iPad Safari.
 
@@ -100,37 +101,38 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 Goal: switchable looks for the app (e.g. two fantasy and two sci-fi looks) where a new look is one folder and new
 features get every look for free.
 
-- [ ] T6.1 Design tokens: define the semantic token set (surfaces, text, accent, borders, states, radius, fonts,
-      shadows, optional textures) and replace the ~90 colour literals in component styles and inline component styles
-      with them. The current look becomes the default theme "Paper"; no visual change.
-- [ ] T6.2 Shared UI building blocks as **reusable standalone Angular components** in `app/ui/` (signal inputs, styled
-      only with tokens): button (normal / primary / danger / selected / icon-only, label hidden on phones), segmented
-      group, text field, select, slider, side panel / bottom sheet, dialog, toolbar, toast, hint bar, badge/pill.
-      Buttons and fields use attribute selectors on the native elements (e.g. `button[appButton]`), so keyboard,
-      focus, forms and screen readers keep working. All existing screens are switched over; today only the icon and
-      the colour picker are shared components, and 10+ places style their own buttons. Every component exposes stable
-      class names for its parts (`.ui-button`, `.ui-panel__title` …) as the documented hooks themes may style (D18).
-- [ ] T6.2b UI gallery: a small developer page (`/ui`, not linked in the app) showing every building block in every
-      state; the theme screenshot script (T6.6) renders it in every theme.
-- [ ] T6.3 Guardrail in CI: component styles may only use tokens – no colour literals or font families outside
-      `themes/` (small script, part of the format check); rule added to `CLAUDE.md`.
-- [ ] T6.4 Theme loader: one folder per theme (`theme.css` with the token values, `theme.json` with name, light/dark,
-      preview colours, optional fonts and textures); a build step lists the folders, so adding a theme needs no other
-      code change. Chosen per device (localStorage), applied before the first paint (no flash of the default look);
-      theme files and fonts load only when chosen; fonts self-hosted (no external font services).
-- [ ] T6.5 Theme picker: on the start page and in the room (small "Look" menu), with a preview swatch per theme.
-- [ ] T6.6 Theme check in CI – **legibility first** (spec "App looks"): every theme sets all tokens and meets WCAG AA
-      for every text/background token pair (4.5:1 text, 3:1 large text, icons, control borders, focus ring, selected
-      vs. unselected); fails the build otherwise. Themes can't change sizes, spacing or the body font size (those tokens
-      aren't themeable). Plus a screenshot script that renders the main screens (start page, room toolbar and panels,
-      dialogs, phone layout) in every theme for review by eye.
-- [ ] T6.7 First themes, six in total:
-  - **Paper light** – today's plain look, stays the default (made in T6.1, no visual change);
-  - **Paper dark** – the same plain look in dark colours (a plain dark mode, no decoration);
-  - **Fantasy light** (base: mockup 1 "Tavern", the most usable), **Fantasy dark**, **Sci-fi light**, **Sci-fi dark** –
-    all built on Tavern's structure, the mockups only loosely in mind (`docs/mockups/`).
-    Checked on desktop, phone and iPad; a look that can't pass T6.6 is adjusted (e.g. plainer body font, darker text),
-    never exempted.
+- [x] T6.1 Design tokens (~60, documented in `themes/paper-light/theme.css` and `docs/theming.md`) replace all colour
+      literals in component styles; fixed, meaning-carrying colours in `styles/fixed.css`. Today's look is the default
+      theme "Paper light" – checked against screenshots of the tagged version; intended differences: slightly darker
+      control borders and current-turn edge (3:1 contrast), a heavier edge on pressed toggles (not colour alone),
+      white dropdowns, the new "Look" button
+- [x] T6.2 Reusable Angular UI components in `app/ui/` (standalone, signals, tokens only, stable `ui-*` hooks):
+      `button[appButton]` (variants, pressed/aria-pressed, icon-only, labels hidden on phones), button group (joined,
+      pick-one), `appField` directive for inputs/selects, file button, badge, notice, card, panel (side panel / bottom
+      sheet), dialog, toolbar, hint bar, toast; all screens switched over (room, start page, join form, token,
+      initiative, scenes, map setup, GM dialog, cropper); spec tests for the button and the theme service
+- [x] T6.2b UI gallery at `/ui` (not linked): every building block in every state
+- [x] T6.3 Style check `npm run check:styles` in CI: no colour literals, named colours or font families in component
+      styles; `CLAUDE.md` rule
+- [x] T6.4 Theme loader: one folder per theme (`theme.css`, `theme.json`, optional `fonts/`), list generated at build
+      (`scripts/generate-themes.mjs`); per device (localStorage); applied by a start script in `index.html` before the
+      first paint (no flash); stylesheet loaded only when chosen, with a content version against stale caches; fonts
+      self-hosted (OFL)
+- [x] T6.5 Theme picker on the start page ("Look" card) and in the room ("Look" menu in the top bar; full width on
+      phones), with a small preview per theme; checked on desktop and an emulated phone
+- [x] T6.6 Theme check `npm run check:themes` in CI: known tokens only, no fixed tokens, every rule scoped to its theme,
+      no sizes/spacing/layout, colours in hooks only as tokens, ~45 WCAG AA pairs (text 4.5:1; control edges by fill
+      or border, focus, pressed, chosen option, current turn, disabled 3:1); screenshot script
+      `npm run screenshots:themes` (start page, join, room, draw/fog options, panels, dialog, toast, phone, gallery)
+- [~] T6.7 First themes, six in total – **first drafts in, fine-tuning next**:
+  - **Paper light** – today's plain look, the default;
+  - **Paper dark** – the same plain look in dark colours;
+  - **Fantasy light** (Tavern: parchment, dark wooden bar, oxblood, gold seam; Literata + Cinzel) and **Fantasy dark**
+    (the same by candlelight: deep plum and gold);
+  - **Sci-fi light** and **Sci-fi dark** (Starship: Rajdhani labels, uppercase, cut corners, teal/cyan; dark with an
+    amber "terminal" touch and a `$` prompt in the hint bar).
+    All pass T6.6. Still to do: fine-tune with the owner; check on a real iPad and phone; known: dark pen/token colour
+    swatches are hard to see on dark bars.
 - [ ] T6.8 _(later, low priority)_ Map grounds for scenes without a picture (parchment, stone, cave …) with matching grid
       colours – per scene, chosen by the GM.
 - [ ] T6.9 _(later, low priority)_ Room-wide theme suggested by the GM (default look for everyone in the room; each

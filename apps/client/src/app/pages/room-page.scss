@@ -1,3 +1,5 @@
+// Room page layout and room-specific pieces. Buttons, toolbars, badges, hint bar and toast come
+// from the shared UI components (app/ui); colours only from theme tokens (D18).
 .room {
   position: fixed;
   inset: 0;
@@ -7,19 +9,24 @@
   flex-direction: column;
 }
 
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0.75rem;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  z-index: 1;
-  flex-wrap: wrap;
+.room-name {
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight);
+  text-transform: var(--heading-case);
+  font-variant-caps: var(--heading-variant);
+  letter-spacing: var(--heading-spacing);
 }
 
-.room-name {
-  font-weight: 700;
+.scene-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--on-toolbar-muted);
+  font-size: 0.9rem;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .spacer {
@@ -52,28 +59,35 @@
 
 .status {
   font-size: 0.85rem;
+  font-weight: 400;
   padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  background: #e8e8e8;
-
-  &.connected {
-    background: #dff3e0;
-    color: #23692a;
-  }
-
-  &.disconnected,
-  &.connecting {
-    background: #fff1d6;
-    color: #8a5a00;
-  }
 }
 
-.tools {
-  gap: 0.5rem;
-  padding-top: 0.35rem;
-  padding-bottom: 0.35rem;
-  border-top: 1px solid #ece8e0;
-  box-shadow: none;
+.ui-button.gm-active:not(:disabled) {
+  background: var(--highlight-bg);
+  border-color: var(--highlight-border);
+  color: var(--highlight-text);
+  font-weight: 600;
+}
+
+.initiative-button .turn-name {
+  padding: 0 0.45rem;
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: 0.25rem;
+  font-size: inherit;
+}
+
+.ui-button.snap-toggle.ui-button--pressed {
+  font-weight: 600;
+}
+
+// GM: drawing under the fog is a different mode – shown in the fog's colour so it isn't missed.
+.fog-layer > .ui-button.under.ui-button--pressed {
+  background: var(--fog-ui-bg);
+  border-color: var(--fog-ui-bg);
+  color: var(--on-fog-ui);
 }
 
 .stage-area {
@@ -95,47 +109,9 @@
   inset: 0;
 }
 
-.segmented,
-.group {
-  display: flex;
-  gap: 0;
-
-  button {
-    border-radius: 0;
-
-    &:first-child {
-      border-radius: 8px 0 0 8px;
-    }
-
-    &:last-child {
-      border-radius: 0 8px 8px 0;
-    }
-
-    & + button {
-      margin-left: -1px;
-    }
-
-    &.selected {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #fff;
-      position: relative;
-    }
-  }
-}
-
 .pen-colors {
   --swatch-size: 2rem;
   --swatch-gap: 0.3rem;
-}
-
-.options {
-  gap: 0.6rem;
-  padding-top: 0.35rem;
-  padding-bottom: 0.35rem;
-  background: #f8f6f1;
-  border-top: 1px solid #ece8e0;
-  box-shadow: none;
 }
 
 .text-size {
@@ -174,7 +150,7 @@
 }
 
 .options-note {
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 0.9rem;
 }
 
@@ -184,74 +160,18 @@
   background: currentColor;
 }
 
-button.snap-toggle.selected {
-  background: #e3ecfd;
-  border-color: var(--primary);
-  color: #1d4fa8;
-  font-weight: 600;
-}
-
-.gm-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.15rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #8a5a00;
-  background: #fff1d6;
-  border-radius: 999px;
-  padding: 0 0.4rem;
-}
-
-button.gm-active {
-  background: #fff1d6;
-  border-color: #e0b04a;
-  color: #6b4500;
-  font-weight: 600;
-}
-
-.toast-action {
-  margin-left: 0.75rem;
-  min-height: 0;
-  padding: 0.2rem 0.7rem;
-  background: transparent;
-  color: #9cc2ff;
-  border-color: #9cc2ff;
-  font-weight: 600;
-}
-
-.hint-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.25rem 0.5rem 0.25rem 0.75rem;
-  font-size: 0.85rem;
-  color: var(--muted);
-  background: var(--surface);
-}
-
-.hint-text {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-}
-
 /* Bottom right: − 100 % + · normal size · whole map. Big enough to hit with a finger. */
 .zoom-control {
   display: flex;
   align-items: center;
   gap: 0.25rem;
   flex-shrink: 0;
-  color: var(--text);
+  color: var(--on-toolbar);
 
-  button {
+  .ui-button {
     min-height: 2.25rem;
     min-width: 2.25rem;
     padding: 0.2rem 0.5rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.3rem;
     white-space: nowrap;
   }
 
@@ -263,22 +183,88 @@ button.gm-active {
   }
 }
 
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 3rem;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  transform: translateX(-50%);
-  max-width: calc(100% - 2rem);
-  background: #333;
-  color: #fff;
-  padding: 0.6rem 1rem;
-  border-radius: 8px;
-  box-shadow: var(--shadow);
+.legend {
+  &::before {
+    content: '';
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    margin-right: 0.3em;
+    vertical-align: -0.1em;
+    border-radius: 2px;
+    border: 2px solid;
+  }
+
+  &.mine::before {
+    border-color: var(--owner-mine);
+  }
+
+  &.others::before {
+    border-color: var(--owner-other);
+    border-style: dashed;
+  }
 }
 
+.cancel-gesture {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  min-height: 3rem;
+  padding: 0.6rem 1.4rem;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+  color: var(--on-danger);
+  font-family: var(--font-label);
+  font-weight: 700;
+  font-size: 1.05rem;
+  box-shadow: var(--shadow);
+  touch-action: none;
+}
+
+.fog-note {
+  position: absolute;
+  top: 3.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  max-width: calc(100% - 1rem);
+  padding: 0.45rem 0.8rem;
+  border-radius: 10px;
+  background: var(--surface-translucent);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 0.9rem;
+  pointer-events: none;
+}
+
+.preview-banner {
+  position: absolute;
+  top: 0.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: calc(100% - 1rem);
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  background: var(--info-bg);
+  color: var(--on-info);
+  box-shadow: var(--shadow);
+
+  .ui-button {
+    min-height: 2.2rem;
+    padding: 0.3rem 0.7rem;
+  }
+}
+
+// Join form
 .center {
   display: grid;
   place-items: center;
@@ -286,17 +272,13 @@ button.gm-active {
   padding: 1rem;
 }
 
-.card {
-  background: var(--surface);
-  border-radius: 12px;
-  padding: 1.25rem;
-  box-shadow: var(--shadow);
-}
-
 .join {
   width: min(24rem, 100%);
-  display: grid;
-  gap: 0.5rem;
+
+  form {
+    display: grid;
+    gap: 0.5rem;
+  }
 
   h1 {
     margin: 0;
@@ -305,7 +287,7 @@ button.gm-active {
 
   .hint {
     margin: 0 0 0.5rem;
-    color: var(--muted);
+    color: var(--text-muted);
   }
 
   label,
@@ -336,45 +318,24 @@ button.gm-active {
 
   &.selected {
     border-color: var(--text);
+    box-shadow: inset 0 0 0 2px var(--swatch-inner-ring);
   }
 }
 
-.legend {
-  &::before {
-    content: '';
-    display: inline-block;
-    width: 0.8em;
-    height: 0.8em;
-    margin-right: 0.3em;
-    vertical-align: -0.1em;
-    border-radius: 2px;
-    border: 2px solid;
-  }
-
-  &.mine::before {
-    border-color: #1f9d3a;
-  }
-
-  &.others::before {
-    border-color: #d32f2f;
-    border-style: dashed;
-  }
-}
-
-/* Phones: icon-only buttons where the icon is clear (tooltips and aria-labels remain). */
+/* Phones */
 @media (max-width: 640px) {
-  .toolbar {
-    gap: 0.4rem;
-    padding: 0.35rem 0.5rem;
-  }
-
-  .btn-label,
   .wide-only {
     display: none;
   }
 
   .room-name {
     font-size: 0.9rem;
+  }
+
+  // Keep the first row for leaving, the room and the GM button; the look menu moves next to
+  // the connection status.
+  app-theme-menu {
+    order: 9;
   }
 
   .players {
@@ -387,117 +348,7 @@ button.gm-active {
     font-size: 0.75rem;
   }
 
-  .hint-bar {
-    font-size: 0.8rem;
-    gap: 0.4rem;
-    padding-left: 0.5rem;
-  }
-
   .zoom-control .zoom-level {
     min-width: 3rem;
   }
-}
-
-button.initiative-button {
-  &.selected {
-    background: #e3ecfd;
-    border-color: var(--primary);
-    color: #1d4fa8;
-  }
-
-  .turn-name {
-    max-width: 9rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 700;
-    color: #6b4500;
-    background: #fff1d6;
-    border-radius: 999px;
-    padding: 0 0.45rem;
-    margin-left: 0.25rem;
-  }
-}
-
-.scene-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  color: var(--muted);
-  font-size: 0.9rem;
-  max-width: 12rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tools button.selected {
-  background: #e3ecfd;
-  border-color: var(--primary);
-  color: #1d4fa8;
-}
-
-.cancel-gesture {
-  position: absolute;
-  top: 0.75rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 7;
-  min-height: 3rem;
-  padding: 0.6rem 1.4rem;
-  border: none;
-  border-radius: 999px;
-  background: #b3261e;
-  color: #fff;
-  font-weight: 700;
-  font-size: 1.05rem;
-  box-shadow: var(--shadow);
-  touch-action: none;
-}
-
-.fog-note {
-  position: absolute;
-  top: 3.5rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 5;
-  max-width: calc(100% - 1rem);
-  padding: 0.45rem 0.8rem;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--text);
-  box-shadow: var(--shadow);
-  font-size: 0.9rem;
-  pointer-events: none;
-}
-
-.preview-banner {
-  position: absolute;
-  top: 0.5rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 6;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  max-width: calc(100% - 1rem);
-  padding: 0.45rem 0.75rem;
-  border-radius: 10px;
-  background: #1d4fa8;
-  color: #fff;
-  box-shadow: var(--shadow);
-
-  button {
-    min-height: 2.2rem;
-    padding: 0.3rem 0.7rem;
-  }
-}
-
-/* GM: drawing under the fog is a different mode – shown in the fog's colour so it isn't missed. */
-.segmented.fog-layer button.under.selected {
-  background: #262b33;
-  border-color: #262b33;
-  color: #fff;
 }

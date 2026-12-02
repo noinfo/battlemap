@@ -1,7 +1,7 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 import { Component, input, output, signal } from '@angular/core';
 import type { InitiativeRow, RoomConnection } from '../core/room-connection';
-import { Icon } from '../ui/icon';
+import { UI } from '../ui';
 
 /**
  * Initiative order: a shared list everyone can reorder by drag & drop (no initiative values).
@@ -9,25 +9,20 @@ import { Icon } from '../ui/icon';
  */
 @Component({
   selector: 'app-initiative-panel',
-  imports: [CdkDropList, CdkDrag, CdkDragHandle, Icon],
+  imports: [CdkDropList, CdkDrag, CdkDragHandle, UI],
   template: `
-    <aside class="panel" aria-label="Initiative">
-      <header>
-        <h2>Initiative</h2>
-        @if (connection().round() > 0) {
-          <span class="round" title="Combat round">Round {{ connection().round() }}</span>
-        }
-        <span class="spacer"></span>
-        <button
-          type="button"
-          class="close"
-          (click)="closed.emit()"
-          title="Close"
-          aria-label="Close"
-        >
-          ✕
-        </button>
-      </header>
+    <app-panel
+      heading="Initiative"
+      side="left"
+      width="19rem"
+      sheetHeight="60%"
+      (closed)="closed.emit()"
+    >
+      @if (connection().round() > 0) {
+        <app-badge panelHeader tone="highlight" class="round" title="Combat round">
+          Round {{ connection().round() }}
+        </app-badge>
+      }
 
       @if (connection().initiative().length === 0) {
         <p class="hint">
@@ -72,11 +67,14 @@ import { Icon } from '../ui/icon';
                 }
                 <span class="name">{{ row.name }}</span>
                 @if (row.entry.id === connection().currentTurnId()) {
-                  <span class="turn-badge">Turn</span>
+                  <app-badge tone="highlight" class="turn-badge">Turn</app-badge>
                 }
               </button>
               <button
                 type="button"
+                appButton
+                variant="quiet"
+                iconOnly
                 class="remove"
                 (click)="connection().removeInitiativeEntry(row.entry.id)"
                 [attr.aria-label]="'Remove ' + row.name + ' from the list'"
@@ -91,6 +89,7 @@ import { Icon } from '../ui/icon';
         <div class="turn-buttons">
           <button
             type="button"
+            appButton
             (click)="connection().previousTurn()"
             title="Back to the previous one"
           >
@@ -98,7 +97,8 @@ import { Icon } from '../ui/icon';
           </button>
           <button
             type="button"
-            class="primary"
+            appButton
+            variant="primary"
             (click)="connection().nextTurn()"
             [title]="
               connection().currentTurnId()
@@ -114,7 +114,7 @@ import { Icon } from '../ui/icon';
       <section class="add">
         <h3>Add</h3>
         @if (connection().tokensNotInInitiative().length > 0) {
-          <button type="button" (click)="connection().addAllTokensToInitiative()">
+          <button type="button" appButton (click)="connection().addAllTokensToInitiative()">
             <app-icon name="plus" /> Add all tokens on the map ({{
               connection().tokensNotInInitiative().length
             }})
@@ -122,6 +122,7 @@ import { Icon } from '../ui/icon';
           <div class="row">
             <select
               #tokenSelect
+              appField
               aria-label="Token to add"
               (change)="selectedToken.set(tokenSelect.value)"
             >
@@ -130,7 +131,12 @@ import { Icon } from '../ui/icon';
                 <option [value]="t.id">{{ t.name || t.label }}</option>
               }
             </select>
-            <button type="button" [disabled]="!selectedToken()" (click)="addToken(tokenSelect)">
+            <button
+              type="button"
+              appButton
+              [disabled]="!selectedToken()"
+              (click)="addToken(tokenSelect)"
+            >
               Add
             </button>
           </div>
@@ -140,17 +146,18 @@ import { Icon } from '../ui/icon';
         <form class="row" (submit)="$event.preventDefault(); addLabel(labelInput)">
           <input
             #labelInput
+            appField
             placeholder="Other, e.g. Lair action"
             aria-label="Other entry"
             maxlength="40"
           />
-          <button type="submit">Add</button>
+          <button type="submit" appButton>Add</button>
         </form>
         @if (connection().initiative().length > 0) {
-          <button type="button" class="link" (click)="clear()">Clear the list</button>
+          <button type="button" appButton variant="link" (click)="clear()">Clear the list</button>
         }
       </section>
-    </aside>
+    </app-panel>
   `,
   styleUrl: './initiative-panel.scss',
 })

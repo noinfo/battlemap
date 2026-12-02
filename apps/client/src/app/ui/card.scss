@@ -1,0 +1,8 @@
+// Cards – tokens only (D18). Theme hook: .ui-card.
+.ui-card {
+  display: block;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  padding: 1rem 1.25rem 1.25rem;
+  box-shadow: var(--shadow);
+}

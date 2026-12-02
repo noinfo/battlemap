@@ -1,0 +1,23 @@
+// Fields – tokens only (D18). Theme hook: .ui-field. (Loaded globally from styles.scss.)
+.ui-field {
+  min-height: 2.5rem;
+  padding: 0.55rem 0.7rem;
+  border: var(--control-border-width) solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--field-bg);
+  color: var(--text);
+  font: inherit;
+
+  &:disabled {
+    opacity: var(--disabled-opacity);
+  }
+}
+
+select.ui-field {
+  padding: 0.5rem;
+}
+
+input[type='checkbox'],
+input[type='range'] {
+  accent-color: var(--accent);
+}
