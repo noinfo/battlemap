@@ -598,6 +598,8 @@ export class Board {
       });
       this.backgroundNode = node;
       this.backgroundLayer.add(node);
+      // The grid shares this layer and must stay above the picture, whichever came first.
+      node.moveToBottom();
     }
     node.position({ x: background.x, y: background.y });
     node.size({

@@ -161,7 +161,9 @@ On the iPad, pinching was too sensitive: you overshot in both directions and nev
 - A drawing under the fog is an ordinary `Stroke` with `underFog: true`, so undo, scenes, sync, the eraser and texts
   work unchanged. It's drawn on its own Konva layer between the map picture and the tokens (spec layer 3); the fog
   covers it for the players. To stay at five Konva layers, the grid moved into the background layer as a group (both
-  are static and don't react to the pointer).
+  are static and don't react to the pointer). The map picture is always kept at the bottom of that layer – otherwise a
+  picture that appears after the grid (opening or switching to a map) hides the grid and square labels (bug found
+  2026-12-02).
 - Secret while drawn: under-fog drawings aren't sent as live previews through awareness – players would otherwise see
   them above the fog for a moment. (They are in the document, like hidden tokens: client-side only, D1.)
 - They are the GM's map details, not table scribbles: only the GM's eraser and Text tool reach them, and "Clear
