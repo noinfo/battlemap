@@ -613,10 +613,20 @@ export class RoomConnection {
     this.doc.transact(() => ids.forEach((id) => this.strokesMap.delete(id)));
   }
 
-  /** GM: wipe all drawings of the shown scene (undoable). */
+  /**
+   * GM: wipe the drawings above the fog of the shown scene (undoable). Drawings under the fog are
+   * map details, not table scribbles, and stay.
+   */
   clearStrokes(): void {
-    this.deleteStrokes(this.strokes().map((s) => s.id));
+    this.deleteStrokes(
+      this.strokes()
+        .filter((s) => !s.underFog)
+        .map((s) => s.id),
+    );
   }
+
+  /** Drawings above the fog on the shown scene (what "Clear drawings" removes). */
+  readonly clearableStrokes = computed(() => this.strokes().filter((s) => !s.underFog).length);
 
   /* ---------- fog of war (GM) ---------- */
 

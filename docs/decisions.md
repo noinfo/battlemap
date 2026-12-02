@@ -134,7 +134,7 @@ On the iPad, pinching was too sensitive: you overshot in both directions and nev
   CSS opacity on that layer's canvas, because Konva's layer opacity would also weaken the cut-outs. The live previews
   moved into a group on the drawing layer to stay within Konva's recommended 5 layers.
 - Maps with something to hide start covered: when a scene gets its first picture and the GM hasn't decided about fog
-  yet (`fog` missing), it is set to `true` (T2.2 will do the same for GM terrain under the fog). Revealing everything
+  yet (`fog` missing), it is set to `true` (drawing under the fog doesn't do this, see D17). Revealing everything
   is one click, while showing a prepared map by accident can't be taken back. Empty grids stay uncovered. "Fog off"
   stores `fog: false`, so it isn't switched on again behind the GM's back. Existing maps aren't changed.
 - Hiding tokens is plain geometry in `packages/shared/src/fog.ts` (3×3 sample points per square, bounding-box
@@ -155,3 +155,19 @@ On the iPad, pinching was too sensitive: you overshot in both directions and nev
   a Mac's Ctrl+click counts as right-click). With touch or pen, holding still (≤ 8 px, 550 ms) in the Move tool, on
   empty space or on a token. A mouse never pings by holding, so a resting cursor or a slow click doesn't ping. The
   release afterwards doesn't count as a tap. iOS callouts/selection are switched off on the map for the hold.
+
+## D17 – Drawings under the fog: a flag on the drawing, own layer below the tokens (2026-12-02)
+
+- A drawing under the fog is an ordinary `Stroke` with `underFog: true`, so undo, scenes, sync, the eraser and texts
+  work unchanged. It's drawn on its own Konva layer between the map picture and the tokens (spec layer 3); the fog
+  covers it for the players. To stay at five Konva layers, the grid moved into the background layer as a group (both
+  are static and don't react to the pointer).
+- Secret while drawn: under-fog drawings aren't sent as live previews through awareness – players would otherwise see
+  them above the fog for a moment. (They are in the document, like hidden tokens: client-side only, D1.)
+- They are the GM's map details, not table scribbles: only the GM's eraser and Text tool reach them, and "Clear
+  drawings" leaves them in place.
+- The choice is GM only and not remembered: after a reload the GM draws above the fog again, so a forgotten setting
+  can't hide things during play. "Under fog" is shown in the fog's dark colour and the hint bar says so.
+- Drawing under the fog on a map without fog does **not** switch fog on (unlike a new map picture, D15): mid-session
+  that would suddenly cover the whole map for the players. Instead the options bar says "No fog on this map –
+  everyone sees it" next to a "Cover map with fog" button.

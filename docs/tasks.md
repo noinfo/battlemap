@@ -1,20 +1,20 @@
-# Battlemap – Task Plan (v0.9, 2026-12-01)
+# Battlemap – Task Plan (v0.10, 2026-12-02)
 
 See `docs/decisions.md` for the decisions behind the stack. Mirrored in the claude.ai project as `plan/tasks.md`.
 Live: https://battlemap.noinfo.de · Legend: `[x]` done · `[ ]` open · `[~]` partly done · _(later)_ deferred
 
-## Priorities (set 2026-11-30)
+## Priorities (set 2026-11-30, updated 2026-12-02)
 
 Work through these in order:
 
 1. ~~**Scenes & maps:** T0.3b data model with scenes → T1.4 scenes → T1.6 background upload → T1.7 grid alignment to the image~~ ✅ done 2026-11-30
-2. **Fog of war:** ~~T2.5 fog~~ ✅ 2026-12-01 → T2.2 GM drawing layer under/above fog
+2. ~~**Fog of war:** T2.5 fog → T2.2 GM drawing layer under/above fog~~ ✅ 2026-12-02
 3. ~~**Ping:** T1.12 ping/pointer with fade-out~~ ✅ 2026-12-02
-4. **Movement paths:** T2.4 paths, cleared on next turn
+4. ~~**Movement paths:** T2.4~~ – moved to _later_ (2026-12-02)
 
 Alongside: **iPads must work well** (T1.13) – check every new feature with touch on iPad Safari.
 
-**Later (not off the table):** phone controller view (Phase 3), handouts (T2.6, T4.4), linting (T0.4e), coordinate display modes (T1.8b), Phase 4 polish and extras (incl. the token drawers idea, T4.6).
+**Later (not off the table):** movement paths (T2.4), phone controller view (Phase 3), handouts (T2.6, T4.4), linting (T0.4e), coordinate display modes (T1.8b), Phase 4 polish and extras (incl. the token drawers idea, T4.6).
 
 ## Status at a glance (2026-11-30)
 
@@ -71,9 +71,9 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 - [x] T2.1 Freehand drawing for all: colours, 3 widths, whole-stroke eraser, live preview while drawing, GM "Clear drawings" (undoable; per scene)
 - [x] T2.1b _(added)_ Shapes: line, rectangle, circle (outline/filled), snap to half squares with on/off toggle, live measurement in squares, 8 colours + custom; settings remembered per device
 - [x] T2.1c _(added)_ Text tool: tap to write, tap to change, drag to move (in the Text tool); 3 sizes, any colour, contrasting outline; works with eraser and undo; keyboard opens on iPads (field focused within the tap)
-- [ ] T2.2 **(priority 2)** GM drawing layer choice (under / above fog) (needs T2.5)
+- [x] T2.2 GM drawing under / above the fog (D17): "Above fog / Under fog" choice in the Draw tool (GM only, not remembered), all shapes and text; below the tokens; no live preview for players; only the GM erases/edits them; "Clear drawings" keeps them; note + "Cover map with fog" when the map has no fog
 - [x] T2.3 Initiative tracker: drag & drop list (mouse + touch), add all/single tokens or free text, start/next/previous with round counter, tap to give the turn, gold ring on the map, toolbar shows whose turn it is; editable by everyone, undoable
-- [ ] T2.4 **(priority 4)** Movement paths: capture squares while dragging, render for all, clear on next turn (fallback: next move / manual)
+- [ ] T2.4 _(later)_ Movement paths: capture squares while dragging, render for all, clear on next turn (fallback: next move / manual)
 - [x] T2.5 Fog of war (D15): per scene; maps start covered once they get a picture (empty grids don't; "Fog off" is remembered), players see a note until something is revealed; maps without fog get "Cover map with fog"; GM-only Fog tool with Reveal / Hide, freeform brush (3 sizes, outline under the pointer), rectangle and circle (snap toggle), Reveal all / Cover all / Fog off (all undoable, with toasts), "See as players" preview; GM sees it see-through, players solid; tokens with no revealed part are hidden from players (own tokens always visible)
 - [x] T2.5a _(added)_ Cancel a reveal/hide or drawing in progress: red "✕ Cancel" button on the map while the finger/mouse is still down (tap it with a second finger on iPads), Esc on keyboards; the hint bar explains it
 - [ ] T2.6 _(later)_ Handouts: upload, reveal to all, viewer

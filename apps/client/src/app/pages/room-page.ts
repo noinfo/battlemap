@@ -166,6 +166,12 @@ export class RoomPage implements OnDestroy {
       return `${FOG_HINTS[this.fogShape()][this.fogMode()]} · ${see} · Undo takes it back`;
     }
     if (tool !== 'draw') return TOOL_HINTS[tool];
+    if (this.drawUnderFog() && this.connection()?.isGm()) {
+      const shape = SHAPE_HINTS[this.drawShape()].split(' – ')[0];
+      return this.connection()?.fogEnabled()
+        ? `Drawing under the fog: players see it only where you reveal the map · ${shape}`
+        : `Drawing under the fog – this map has no fog, so everyone sees it · ${shape}`;
+    }
     return `${SHAPE_HINTS[this.drawShape()]} · Undo removes your last drawing`;
   });
 
@@ -201,6 +207,11 @@ export class RoomPage implements OnDestroy {
   readonly fogMode = signal<FogMode>('reveal');
   readonly fogShape = signal<FogShape>('free');
   readonly fogBrush = signal<number>(FOG_BRUSH_SIZES.medium);
+  /**
+   * GM: new drawings go under the fog. Deliberately not remembered: after a reload the GM draws
+   * above the fog again, so table scribbles are never hidden by accident.
+   */
+  readonly drawUnderFog = signal(false);
   /** GM looks at the map like the players (solid fog, hidden tokens). */
   readonly fogAsPlayer = signal(false);
   readonly fogModes: { id: FogMode; label: string; title: string; icon: 'eye' | 'eye-off' }[] = [
@@ -278,7 +289,12 @@ export class RoomPage implements OnDestroy {
     // Fog is GM only: leaving the GM role leaves the Fog tool too.
     effect(() => {
       const conn = this.connection();
-      if (this.tool() === 'fog' && conn && !conn.isGm()) untracked(() => this.selectTool('move'));
+      if (conn && !conn.isGm()) {
+        untracked(() => {
+          if (this.tool() === 'fog') this.selectTool('move');
+          this.drawUnderFog.set(false);
+        });
+      }
     });
 
     // Rejoin automatically if this browser has been in the room before (D3).
@@ -355,10 +371,13 @@ export class RoomPage implements OnDestroy {
   }
 
   clearDrawings(conn: RoomConnection): void {
-    if (conn.strokes().length === 0) return;
+    if (conn.clearableStrokes() === 0) return;
+    const keeps = conn.strokes().some((s) => s.underFog);
     conn.clearStrokes();
     this.showToast({
-      message: 'All drawings cleared.',
+      message: keeps
+        ? 'Drawings cleared. Your drawings under the fog stay.'
+        : 'All drawings cleared.',
       action: { label: 'Undo', run: () => conn.undo() },
     });
   }

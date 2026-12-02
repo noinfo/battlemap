@@ -8,14 +8,15 @@ export const LABEL_MARGIN = 28;
  * Grid with coordinates: letters across the top, numbers down the side, and a small,
  * subtle label (e.g. "C7") in the top-left corner of every square.
  */
-export function createGridLayer(
+export function createGrid(
   cols: number,
   rows: number,
   style: GridStyle = DEFAULT_GRID_STYLE,
   /** With a background picture the squares are see-through (no white paper). */
   overPicture = false,
-): Konva.Layer {
-  const layer = new Konva.Layer({ listening: false });
+): Konva.Group {
+  // Drawn into the background layer, right above the map picture (keeps Konva at 5 layers).
+  const layer = new Konva.Group({ listening: false });
   const width = cols * CELL;
   const height = rows * CELL;
   if (!overPicture) layer.add(new Konva.Rect({ x: 0, y: 0, width, height, fill: '#ffffff' }));

@@ -56,7 +56,12 @@ Some players aren't very technical and have no time to learn a new tool. Every f
    - **Map size** (GM): number of squares across and down (2–40 each), shared with everyone and undoable. Tokens outside a smaller map are moved to the edge.
    - Coordinates use letters on one axis and numbers on the other (e.g. `C7`).
    - Implemented: labels along the edges plus a small, subtle label (e.g. `C7`) in the top-left corner of every square. Planned: a setting to choose edges only / every square / off.
-3. **GM drawing (under fog)**: the GM can draw map details that stay hidden until revealed.
+3. **GM drawing (under fog)**: the GM can draw map details (walls, traps, secret doors, notes) that players only see
+   where the map is revealed. In the Draw tool the GM chooses **Above fog** (default, like everyone) or **Under fog**
+   (shown in the fog's dark colour, with a hint). All shapes and text work there. Under-fog drawings sit below the
+   tokens, players get no live preview while the GM draws them, and only the GM can erase or edit them. Without fog
+   on the map they're visible to everyone; the options bar then says so and offers "Cover map with fog". The choice
+   isn't remembered after a reload, so table scribbles are never hidden by accident.
 4. **Tokens**: squares that snap to the grid and come in sizes 1×1, 2×2, 3×3… Owner assignment is advisory.
    - Either an uploaded image, or a **quick token**: a coloured square with initials/short label (e.g. for enemies).
    - **Pictures:** after choosing a picture, a cropper shows it with a square frame; drag the frame and resize it
@@ -91,7 +96,7 @@ Some players aren't very technical and have no time to learn a new tool. Every f
    - 8 colours (incl. white for dark maps) plus a custom colour picker, 3 line widths.
    - "Snap" (on by default, toggle next to the shapes) snaps corners, ends and centres to half squares: grid intersections, square centres and edge midpoints – so a circle can sit inside a single square. Off = shapes follow the pointer exactly. Drawing settings are remembered per device.
    - While drawing a shape, its size is shown in squares (line length, rectangle size, circle radius).
-   - The eraser removes whole drawings it touches (outline shapes only on their line, filled shapes anywhere inside). Undo/redo for your own changes. The GM chooses per stroke/tool whether to draw under or above the fog; players always draw above. There is a "clear drawings" action for the GM.
+   - The eraser removes whole drawings it touches (outline shapes only on their line, filled shapes anywhere inside). Undo/redo for your own changes. The GM chooses per stroke/tool whether to draw under or above the fog; players always draw above. There is a "clear drawings" action for the GM; it leaves the drawings under the fog alone (the toast says so).
 7. **Movement paths**: visible to all.
 8. **Pointer/ping**: "look here!" marks that everyone sees, always with the **name of who pinged** in their colour.
    - **Ping tool:** tap/click the map → pulsing rings plus a name pill; it fades out after about 3.5 s.

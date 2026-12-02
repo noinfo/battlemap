@@ -106,6 +106,11 @@ export interface Stroke {
   points: number[];
   color: string;
   width: number;
+  /**
+   * GM drawing under the fog (map details such as traps or secret doors): drawn below the tokens
+   * and the fog, so players only see it where the map is revealed. Missing = above the fog.
+   */
+  underFog?: boolean;
   /** rect/ellipse: filled (translucent) instead of outline only. */
   fill?: boolean;
   /** text: the words (may contain line breaks) and the letter size in board pixels. */

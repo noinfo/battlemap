@@ -156,8 +156,8 @@
         <button
           type="button"
           (click)="clearDrawings(conn)"
-          [disabled]="conn.strokes().length === 0"
-          title="GM: remove all drawings from the map (can be undone)"
+          [disabled]="conn.clearableStrokes() === 0"
+          title="GM: remove all drawings from the map (can be undone). Drawings under the fog stay – erase those with the eraser."
         >
           <app-icon name="trash" /> Clear drawings
         </button>
@@ -166,6 +166,41 @@
 
     @if (tool() === 'draw') {
       <div class="toolbar options" role="toolbar" aria-label="Drawing options">
+        @if (conn.isGm()) {
+          <div class="segmented fog-layer" role="group" aria-label="Above or under the fog">
+            <button
+              type="button"
+              [class.selected]="!drawUnderFog()"
+              [attr.aria-pressed]="!drawUnderFog()"
+              aria-label="Above fog"
+              title="Above the fog: everyone sees it right away, like on the battle mat"
+              (click)="drawUnderFog.set(false)"
+            >
+              <app-icon name="eye" /><span class="btn-label"> Above fog</span>
+            </button>
+            <button
+              type="button"
+              class="under"
+              [class.selected]="drawUnderFog()"
+              [attr.aria-pressed]="drawUnderFog()"
+              aria-label="Under fog"
+              title="GM: under the fog – players only see it where you reveal the map, e.g. traps, secret doors, room details"
+              (click)="drawUnderFog.set(true)"
+            >
+              <app-icon name="eye-off" /><span class="btn-label"> Under fog</span>
+            </button>
+          </div>
+          @if (drawUnderFog() && !conn.fogEnabled()) {
+            <span class="options-note">No fog on this map – everyone sees it.</span>
+            <button
+              type="button"
+              (click)="setFog(conn, true)"
+              title="Cover the whole map with fog – then reveal what the players may see (Fog tool)"
+            >
+              <app-icon name="fog" /> Cover map with fog
+            </button>
+          }
+        }
         <div class="segmented" role="group" aria-label="Shape">
           @for (sh of shapes; track sh.id) {
             <button
@@ -400,6 +435,7 @@
           [fogShape]="fogShape()"
           [fogBrush]="fogBrush()"
           [fogAsPlayer]="fogAsPlayer()"
+          [drawUnderFog]="drawUnderFog()"
           [alignMode]="sidePanel() === 'setup'"
           [selectedTokenId]="selectedTokenId()"
           (selectedTokenIdChange)="onTokenSelected($event)"

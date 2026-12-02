@@ -32,7 +32,7 @@ import Konva from 'konva';
 import type { RoomConnection } from '../core/room-connection';
 import { PingOverlay, type PingAuthor } from './ping-render';
 import { createBrushRing, createFogNode, FOG_COLOR, GM_FOG_OPACITY } from './fog-render';
-import { CELL, createGridLayer, LABEL_MARGIN } from './grid-layer';
+import { CELL, createGrid, LABEL_MARGIN } from './grid-layer';
 import { createDrawingNode, hasSize, measure, snapToGrid, type DrawingLike } from './shapes';
 import { renderTokenContent, setTokenActive } from './token-render';
 import {
@@ -163,6 +163,8 @@ export class Board {
   readonly fogMode = input<FogMode>('reveal');
   readonly fogShape = input<FogShape>('free');
   readonly fogBrush = input(50);
+  /** GM: new drawings go under the fog (hidden from players until revealed). */
+  readonly drawUnderFog = input(false);
   /** GM: see the fog (and hidden tokens) exactly like the players do. */
   readonly fogAsPlayer = input(false);
   /** Emitted after moving a token that belongs to someone else (advisory ownership). */
@@ -177,10 +179,12 @@ export class Board {
   private readonly ready = signal(false);
 
   private stage!: Konva.Stage;
-  private gridLayer: Konva.Layer | undefined;
+  private gridNode: Konva.Group | undefined;
   private backgroundLayer!: Konva.Layer;
   private backgroundNode: Konva.Image | undefined;
   private tokenLayer!: Konva.Layer;
+  /** GM drawings under the fog (and under the tokens). */
+  private underLayer!: Konva.Layer;
   private drawLayer!: Konva.Layer;
   private fogLayer!: Konva.Layer;
   /** Live previews (others' drawings, my shape in progress) on top of the drawings. */
@@ -294,9 +298,17 @@ export class Board {
       this.drawLayer = new Konva.Layer({ listening: false });
       this.fogLayer = new Konva.Layer({ listening: false, visible: false });
       this.backgroundLayer = new Konva.Layer({ listening: false });
+      this.underLayer = new Konva.Layer({ listening: false });
       this.liveGroup.add(this.brushRing);
       this.drawLayer.add(this.liveGroup);
-      this.stage.add(this.backgroundLayer, this.tokenLayer, this.fogLayer, this.drawLayer);
+      // Layers bottom → top: picture + grid, GM drawings under the fog, tokens, fog, drawings.
+      this.stage.add(
+        this.backgroundLayer,
+        this.underLayer,
+        this.tokenLayer,
+        this.fogLayer,
+        this.drawLayer,
+      );
       this.pingOverlay = new PingOverlay(this.drawLayer, this.stage);
 
       this.setupZoom();
@@ -346,10 +358,10 @@ export class Board {
       const overPicture = scene.background !== undefined;
       if (!this.ready()) return;
       untracked(() => {
-        this.gridLayer?.destroy();
-        this.gridLayer = createGridLayer(grid.cols, grid.rows, style, overPicture);
-        this.stage.add(this.gridLayer);
-        this.gridLayer.zIndex(1); // right above the background layer
+        this.gridNode?.destroy();
+        this.gridNode = createGrid(grid.cols, grid.rows, style, overPicture);
+        this.backgroundLayer.add(this.gridNode); // above the map picture
+        this.backgroundLayer.batchDraw();
       });
     });
 
@@ -397,6 +409,7 @@ export class Board {
       const tool = this.tool();
       this.drawShape();
       this.connection().strokes(); // new text nodes need the right draggable state too
+      const isGm = this.connection().isGm();
       if (!this.ready()) return;
       untracked(() => {
         this.backgroundLayer.listening(align);
@@ -406,6 +419,9 @@ export class Board {
         // Erasing, and the text tool (tap a text to change it, drag it to move it).
         const textMode = tool === 'draw' && this.drawShape() === 'text';
         this.drawLayer.listening(!align && (tool === 'erase' || textMode));
+        // Drawings under the fog are the GM's map details: only the GM erases or edits them.
+        this.underLayer.listening(!align && isGm && (tool === 'erase' || textMode));
+        this.underLayer.batchDraw(); // refresh its hit area, so the eraser finds the drawings
         this.strokeNodes.forEach((node) =>
           node.draggable(!align && textMode && node instanceof Konva.Text),
         );
@@ -621,7 +637,7 @@ export class Board {
       if (!this.strokeNodes.has(stroke.id)) {
         const node = this.createStrokeNode(stroke);
         this.strokeNodes.set(stroke.id, node);
-        this.drawLayer.add(node);
+        (stroke.underFog ? this.underLayer : this.drawLayer).add(node);
       }
     }
     this.liveGroup.moveToTop();
@@ -632,8 +648,13 @@ export class Board {
         this.strokeNodes.delete(id);
       }
     }
-    // Keep stacking order = creation order.
-    strokes.forEach((s, i) => this.strokeNodes.get(s.id)?.zIndex(i));
+    // Keep stacking order = creation order (per layer).
+    let above = 0;
+    let under = 0;
+    for (const s of strokes) {
+      this.strokeNodes.get(s.id)?.zIndex(s.underFog ? under++ : above++);
+    }
+    this.underLayer.batchDraw();
   }
 
   private createStrokeNode(stroke: Stroke): Konva.Shape {
@@ -758,6 +779,7 @@ export class Board {
       else conn.deleteStrokes([edit.id]);
     } else if (text.trim()) {
       conn.addStroke({
+        ...this.layerChoice(),
         shape: 'text',
         points: [edit.x, edit.y],
         text,
@@ -1072,14 +1094,18 @@ export class Board {
     this.drawLayer.batchDraw();
 
     const now = performance.now();
-    if (now - gesture.lastBroadcast >= DRAW_BROADCAST_MS) {
+    // Drawings under the fog are secret: no live preview for the others.
+    if (now - gesture.lastBroadcast >= DRAW_BROADCAST_MS && !this.layerChoice().underFog) {
       gesture.lastBroadcast = now;
       this.connection().setDrawing({ ...drawing, points: [...points] });
     }
   }
 
   private eraseAt(pos: Konva.Vector2d): void {
-    const shape = this.drawLayer.getIntersection(pos);
+    // Drawings above the fog first; the GM also erases drawings under the fog.
+    const shape =
+      this.drawLayer.getIntersection(pos) ??
+      (this.connection().isGm() ? this.underLayer.getIntersection(pos) : null);
     const id = shape?.getAttr('strokeId') as string | undefined;
     if (id) {
       // Hide right away; the deletion syncs through the document.
@@ -1104,11 +1130,23 @@ export class Board {
     gesture.label.destroy();
     if (hasSize(gesture.drawing)) {
       const { shape, points, color, width, fill } = gesture.drawing;
-      this.connection().addStroke({ shape, points, color, width, ...(fill ? { fill } : {}) });
+      this.connection().addStroke({
+        ...this.layerChoice(),
+        shape,
+        points,
+        color,
+        width,
+        ...(fill ? { fill } : {}),
+      });
     }
     this.connection().setDrawing(null);
     // The committed drawing comes from the document; drop the preview after it appeared.
     requestAnimationFrame(() => gesture.node.destroy());
+  }
+
+  /** Where a new drawing goes: under the fog only for the GM who chose so. */
+  private layerChoice(): { underFog?: true } {
+    return this.drawUnderFog() && this.connection().isGm() ? { underFog: true } : {};
   }
 
   /* ---------- fog of war ---------- */

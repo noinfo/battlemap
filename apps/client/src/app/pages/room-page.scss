@@ -494,3 +494,10 @@ button.initiative-button {
     padding: 0.3rem 0.7rem;
   }
 }
+
+/* GM: drawing under the fog is a different mode – shown in the fog's colour so it isn't missed. */
+.segmented.fog-layer button.under.selected {
+  background: #262b33;
+  border-color: #262b33;
+  color: #fff;
+}
