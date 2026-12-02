@@ -188,7 +188,13 @@ Goal: adding a look must not touch other code, and new features must not need ex
   Theme CSS and fonts are loaded only for the chosen theme. Fonts are self-hosted (privacy, offline-friendly).
 - **What themes don't change:** meaning-carrying colours (player and token colours, ownership outline, fog, ping name
   pills) and the Konva map. Canvas parts that should follow the theme later read the tokens via `getComputedStyle`.
+- **Legibility over looks.** A theme may change colours, fonts for headings and labels, radius, borders, shadows and
+  textures – not sizes, spacing, layout or the body font size, so touch targets and readability stay. Every text and
+  control colour pair must meet WCAG AA (4.5:1 text, 3:1 large text / icons / control borders / focus / selected
+  state); a theme that fails is changed, never exempted. Textures never sit directly under text; decorative motion
+  respects `prefers-reduced-motion`.
 - **Guardrails in CI:** a style check rejects colour literals and font families outside `themes/`; a theme check makes
-  sure every theme defines all tokens and meets contrast minimums.
+  sure every theme defines all tokens and passes the contrast pairs above. A screenshot script renders the main screens
+  in every theme for review by eye.
 - Rejected: Angular Material theming (a large dependency and a different component set for a small app); a theme
   object in TypeScript (styles would have to be bound in every component).

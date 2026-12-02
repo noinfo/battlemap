@@ -141,7 +141,16 @@ Some players aren't very technical and have no time to learn a new tool. Every f
   per device and doesn't affect anyone else. The current look stays the default ("Paper").
 - Looks change the interface around the map, not the meaning of things: player colours, token colours, the ownership
   outline and warnings keep their colours in every look. The map itself (paper, grid, fog) is unchanged for now.
-- Every look stays readable (contrast is checked automatically) and keeps the big touch targets.
+- **Legibility and usability come first – no look may sacrifice them.** Every look must:
+  - meet WCAG AA contrast: 4.5:1 for normal text, 3:1 for large text, icons, borders of controls, focus rings and the
+    difference between selected and unselected states – in every state (normal, hover, selected, disabled stays
+    readable);
+  - keep body text in a plain, readable font at the normal size; decorative fonts only for headings and short labels;
+  - keep text on solid or near-solid backgrounds (textures and ornaments only where they don't sit under text);
+  - keep the big touch targets, spacing and layout (looks change appearance, not size or position);
+  - show selected and active states by more than colour alone (as today: fill, outline, icon);
+  - keep decorative motion off when the device asks for reduced motion.
+    Contrast is checked automatically for every look; each look is also checked by eye on desktop, phone and iPad.
 - Later and low priority: map grounds for scenes without a picture, and a look the GM suggests for the whole room.
 
 ## Handouts

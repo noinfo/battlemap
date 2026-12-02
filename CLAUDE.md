@@ -8,6 +8,7 @@ Read `docs/spec.md`, `docs/tasks.md` and `docs/decisions.md` before starting wor
 - **Forgiving.** Prefer undo and non-blocking warnings over errors or permission walls. Players are friends, so permissions are advisory.
 - **Robust connection.** Reconnects and rejoins must be seamless (see D2/D3 in `docs/decisions.md`).
 - **Phone view matters.** Some players control their tokens only from a smartphone.
+- **Legibility first in every look (theme).** WCAG AA contrast, readable body font, unchanged touch targets; selected states not by colour alone (see spec "App looks", D18).
 
 ## Tech conventions
 

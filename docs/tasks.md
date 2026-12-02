@@ -113,9 +113,13 @@ features get every look for free.
       code change. Chosen per device (localStorage), applied before the first paint (no flash of the default look);
       theme files and fonts load only when chosen; fonts self-hosted (no external font services).
 - [ ] T6.5 Theme picker: on the start page and in the room (small "Look" menu), with a preview swatch per theme.
-- [ ] T6.6 Theme check in CI: every theme sets all tokens and meets contrast minimums (text on surfaces, text on
-      accent, selected states), so a new theme can't make the app unreadable.
-- [ ] T6.7 First themes: two fantasy and two sci-fi looks (from the owner's ideas), checked on desktop, phone and iPad.
+- [ ] T6.6 Theme check in CI – **legibility first** (spec "App looks"): every theme sets all tokens and meets WCAG AA
+      for every text/background token pair (4.5:1 text, 3:1 large text, icons, control borders, focus ring, selected
+      vs. unselected); fails the build otherwise. Themes can't change sizes, spacing or the body font size (those tokens
+      aren't themeable). Plus a screenshot script that renders the main screens (start page, room toolbar and panels,
+      dialogs, phone layout) in every theme for review by eye.
+- [ ] T6.7 First themes: two fantasy and two sci-fi looks (from the owner's ideas), checked on desktop, phone and iPad;
+      a look that can't pass T6.6 is adjusted (e.g. plainer body font, darker text), never exempted.
 - [ ] T6.8 _(later, low priority)_ Map grounds for scenes without a picture (parchment, stone, cave …) with matching grid
       colours – per scene, chosen by the GM.
 - [ ] T6.9 _(later, low priority)_ Room-wide theme suggested by the GM (default look for everyone in the room; each
