@@ -16,6 +16,8 @@ import {
   YJS_PATH,
   type PlayerIdentity,
   type PresenceState,
+  type Ping,
+  PING_DURATION_MS,
   type Stroke,
   type Token,
   type FogMark,
@@ -308,6 +310,33 @@ export class RoomConnection {
   /** Line being drawn right now, shown to others before it is committed. */
   setDrawing(drawing: PresenceState['drawing']): void {
     this.provider.awareness.setLocalStateField('drawing', drawing ?? null);
+  }
+
+  private pingTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * Ping a spot on the shown scene; everyone on that scene sees it with my name. Cleared after
+   * it faded, so people joining later don't see old pings. Returns the ping (for showing it here).
+   */
+  ping(x: number, y: number): Ping {
+    const ping: Ping = { id: randomId(), sceneId: this.viewSceneId(), x, y };
+    const awareness = this.provider.awareness;
+    awareness.setLocalStateField('ping', ping);
+    clearTimeout(this.pingTimer);
+    this.pingTimer = setTimeout(() => {
+      if ((awareness.getLocalState() as PresenceState | null)?.ping?.id === ping.id) {
+        awareness.setLocalStateField('ping', null);
+      }
+    }, PING_DURATION_MS);
+    return ping;
+  }
+
+  /** Live pointer (Ping tool, held and moved); null when lifted. */
+  setPointer(pos: { x: number; y: number } | null): void {
+    this.provider.awareness.setLocalStateField(
+      'pointer',
+      pos ? { sceneId: this.viewSceneId(), x: pos.x, y: pos.y } : null,
+    );
   }
 
   /* ---------- undo ---------- */
@@ -712,6 +741,7 @@ export class RoomConnection {
 
   destroy(): void {
     this.cleanups.forEach((fn) => fn());
+    clearTimeout(this.pingTimer);
     this.undoManager.destroy();
     this.provider.destroy();
     this.doc.destroy();

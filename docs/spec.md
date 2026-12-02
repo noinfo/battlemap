@@ -93,7 +93,13 @@ Some players aren't very technical and have no time to learn a new tool. Every f
    - While drawing a shape, its size is shown in squares (line length, rectangle size, circle radius).
    - The eraser removes whole drawings it touches (outline shapes only on their line, filled shapes anywhere inside). Undo/redo for your own changes. The GM chooses per stroke/tool whether to draw under or above the fog; players always draw above. There is a "clear drawings" action for the GM.
 7. **Movement paths**: visible to all.
-8. **Pointer/ping**: temporary marks that fade out and are visible to all, with the player's name/colour.
+8. **Pointer/ping**: "look here!" marks that everyone sees, always with the **name of who pinged** in their colour.
+   - **Ping tool:** tap/click the map → pulsing rings plus a name pill; it fades out after about 3.5 s.
+     Holding and moving shows a **live pointer** (dot, name and a short fading trail) to everyone until released.
+   - **Move tool:** hold still on the map (also on a token) for about half a second to ping without switching tools.
+   - Pings sit above the fog and stay the same size on screen at any zoom. If a ping is outside someone's view, a
+     pulsing name marker at the edge of their view points towards it (important for the GM's screen share).
+   - Pings belong to the scene they were made on; only people looking at that scene see them.
 
 ## Movement with paths
 

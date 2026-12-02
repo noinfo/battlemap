@@ -30,6 +30,7 @@ import {
 } from '@battlemap/shared';
 import Konva from 'konva';
 import type { RoomConnection } from '../core/room-connection';
+import { PingOverlay, type PingAuthor } from './ping-render';
 import { createBrushRing, createFogNode, FOG_COLOR, GM_FOG_OPACITY } from './fog-render';
 import { CELL, createGridLayer, LABEL_MARGIN } from './grid-layer';
 import { createDrawingNode, hasSize, measure, snapToGrid, type DrawingLike } from './shapes';
@@ -47,9 +48,16 @@ import {
 } from './zoom';
 
 /** `fog` is GM only. */
-export type Tool = 'move' | 'draw' | 'erase' | 'fog';
+export type Tool = 'move' | 'draw' | 'erase' | 'ping' | 'fog';
 
 const DRAG_BROADCAST_MS = 50;
+const POINTER_BROADCAST_MS = 50;
+/** Move tool: holding still this long on the map pings that spot. */
+const LONG_PRESS_MS = 550;
+/** Screen pixels a press may wander and still count as "holding still". */
+const HOLD_TOLERANCE = 8;
+/** At most one ping per this many ms from one person (no ping storms). */
+const PING_COOLDOWN_MS = 250;
 const DRAW_BROADCAST_MS = 60;
 
 // A press only becomes a drag after a few pixels, so taps (select a token, edit a text) stay taps.
@@ -99,6 +107,15 @@ Konva.dragDistance = 4;
     }
     .text-mode {
       cursor: text;
+    }
+    .tool-ping {
+      cursor: pointer;
+    }
+    .board {
+      /* Holding a finger down pings – no iOS callout or text selection. */
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
     }
     .text-editor {
       position: absolute;
@@ -195,7 +212,20 @@ export class Board {
         mark: { mode: FogMode; shape: FogShape; points: number[]; width: number };
         node: Konva.Shape;
       }
+    /** Ping tool: pinged on press; moving while held shows a live pointer to everyone. */
+    | { kind: 'point'; start: Konva.Vector2d; moved: boolean; lastBroadcast: number }
     | undefined;
+
+  /** Pings and live pointers (everyone's), above the fog. */
+  private pingOverlay!: PingOverlay;
+  /** Last ping id seen per client, so each ping is shown once. */
+  private readonly seenPings = new Map<number, string>();
+  private remotePointers: { key: string; author: PingAuthor; x: number; y: number }[] = [];
+  private localPointer: Konva.Vector2d | undefined;
+  private lastPing = 0;
+  /** Move tool: press held still on the map → ping. */
+  private longPress:
+    { timer: ReturnType<typeof setTimeout>; start: Konva.Vector2d; pointerId: number } | undefined;
 
   /** A drawing or fog mark is in progress and can still be cancelled (see `cancelGesture`). */
   readonly gestureInProgress = signal(false);
@@ -205,12 +235,19 @@ export class Board {
   private setGesture(gesture: Board['gesture'], pointerId?: number): void {
     this.gesture = gesture;
     this.gesturePointerId = gesture ? pointerId : undefined;
-    this.gestureInProgress.set(gesture !== undefined && gesture.kind !== 'erase');
+    this.gestureInProgress.set(
+      gesture !== undefined && gesture.kind !== 'erase' && gesture.kind !== 'point',
+    );
   }
 
   /** Esc or the "Cancel" button: throw away the drawing or fog mark in progress. */
   cancelGesture(): void {
     const gesture = this.gesture;
+    if (gesture?.kind === 'point') {
+      this.setGesture(undefined);
+      this.stopPointing();
+      return;
+    }
     if (!gesture || gesture.kind === 'erase') return;
     this.setGesture(undefined);
     gesture.node.destroy();
@@ -260,11 +297,13 @@ export class Board {
       this.liveGroup.add(this.brushRing);
       this.drawLayer.add(this.liveGroup);
       this.stage.add(this.backgroundLayer, this.tokenLayer, this.fogLayer, this.drawLayer);
+      this.pingOverlay = new PingOverlay(this.drawLayer, this.stage);
 
       this.setupZoom();
       const removePinch = this.setupPinchZoom(el);
       this.setupPointerTools();
       this.setupTextTool();
+      const removePing = this.setupPing();
 
       this.stage.on('click tap', (e) => {
         if (this.tapsSuppressed()) return;
@@ -288,6 +327,9 @@ export class Board {
         resize.disconnect();
         removePinch();
         this.stopAnimation();
+        removePing();
+        this.cancelLongPress();
+        this.pingOverlay.destroy();
         clearTimeout(this.wheelSnapTimer);
         window.removeEventListener('pointerup', endGesture);
         window.removeEventListener('pointercancel', endGesture);
@@ -341,7 +383,11 @@ export class Board {
       this.connection().viewSceneId();
       untracked(() => {
         this.selectedTokenId.set(undefined);
-        if (this.ready()) this.endGesture();
+        if (this.ready()) {
+          this.endGesture();
+          this.seenPings.clear();
+          this.pingOverlay.clear();
+        }
       });
     });
 
@@ -579,6 +625,7 @@ export class Board {
       }
     }
     this.liveGroup.moveToTop();
+    this.pingOverlay.moveToTop();
     for (const [id, node] of this.strokeNodes) {
       if (!seen.has(id)) {
         node.destroy();
@@ -761,6 +808,7 @@ export class Board {
       if (!dragging.has(id) && id !== this.localDragId) this.settle(id);
     }
     this.remoteDragIds = dragging;
+    this.applyRemotePings(peers);
     for (const [clientId, line] of this.remoteLines) {
       if (!drawingClients.has(clientId)) {
         // The committed stroke arrives via the document; remove the preview a moment later.
@@ -769,6 +817,139 @@ export class Board {
       }
     }
     this.drawLayer.batchDraw();
+  }
+
+  /* ---------- ping & pointer ---------- */
+
+  private get me(): PingAuthor {
+    const { name, color } = this.connection().me;
+    return { name, color };
+  }
+
+  /** Ping a spot (board px): shown here right away, and to everyone through awareness. */
+  private pingAt(pos: Konva.Vector2d): void {
+    const now = performance.now();
+    if (now - this.lastPing < PING_COOLDOWN_MS) return;
+    this.lastPing = now;
+    this.connection().ping(pos.x, pos.y);
+    this.pingOverlay.add(this.me, pos.x, pos.y);
+  }
+
+  private applyRemotePings(peers: ReturnType<RoomConnection['peers']>): void {
+    const sceneId = this.connection().viewSceneId();
+    const pointers: typeof this.remotePointers = [];
+    const present = new Set<number>();
+    for (const peer of peers) {
+      present.add(peer.clientId);
+      if (peer.isMe) continue;
+      const author = { name: peer.user.name, color: peer.user.color };
+      const ping = peer.ping;
+      if (ping && this.seenPings.get(peer.clientId) !== ping.id) {
+        this.seenPings.set(peer.clientId, ping.id);
+        if (ping.sceneId === sceneId) this.pingOverlay.add(author, ping.x, ping.y);
+      }
+      const pointer = peer.pointer;
+      if (pointer && pointer.sceneId === sceneId) {
+        pointers.push({ key: String(peer.clientId), author, x: pointer.x, y: pointer.y });
+      }
+    }
+    for (const clientId of this.seenPings.keys()) {
+      if (!present.has(clientId)) this.seenPings.delete(clientId);
+    }
+    this.remotePointers = pointers;
+    this.refreshPointers();
+  }
+
+  private refreshPointers(): void {
+    const local = this.localPointer;
+    this.pingOverlay.setPointers(
+      local
+        ? [...this.remotePointers, { key: 'me', author: this.me, ...local }]
+        : this.remotePointers,
+    );
+  }
+
+  private stopPointing(): void {
+    if (!this.localPointer) return;
+    this.localPointer = undefined;
+    this.connection().setPointer(null);
+    this.refreshPointers();
+  }
+
+  private cancelLongPress(): void {
+    if (this.longPress) clearTimeout(this.longPress.timer);
+    this.longPress = undefined;
+  }
+
+  /**
+   * Ping tool: press = ping, hold and move = live pointer. Move tool: hold still on the map
+   * (also on a token) to ping without switching tools.
+   */
+  private setupPing(): () => void {
+    this.stage.on('pointerdown', (e) => {
+      if (!e.evt.isPrimary || this.alignMode() || this.textEdit || this.pinch) return;
+      const screen = this.stage.getPointerPosition();
+      const pos = this.stage.getRelativePointerPosition();
+      if (!screen || !pos) return;
+      if (this.tool() === 'ping') {
+        this.pingAt(pos);
+        this.setGesture(
+          { kind: 'point', start: screen, moved: false, lastBroadcast: 0 },
+          e.evt.pointerId,
+        );
+      } else if (this.tool() === 'move') {
+        this.cancelLongPress();
+        const timer = setTimeout(() => {
+          this.longPress = undefined;
+          if (this.pinch || this.localDragId || this.stage.isDragging()) return;
+          this.pingAt(pos);
+          // The release that follows is not a tap (no select / deselect).
+          this.suppressTapsUntil = performance.now() + 800;
+          navigator.vibrate?.(15);
+        }, LONG_PRESS_MS);
+        this.longPress = { timer, start: screen, pointerId: e.evt.pointerId };
+      }
+    });
+
+    this.stage.on('pointermove', (e) => {
+      if (!e.evt.isPrimary) return;
+      const screen = this.stage.getPointerPosition();
+      if (!screen) return;
+      const press = this.longPress;
+      if (
+        press &&
+        Math.hypot(screen.x - press.start.x, screen.y - press.start.y) > HOLD_TOLERANCE
+      ) {
+        this.cancelLongPress();
+      }
+      const gesture = this.gesture;
+      if (gesture?.kind !== 'point') return;
+      if (!gesture.moved) {
+        const dist = Math.hypot(screen.x - gesture.start.x, screen.y - gesture.start.y);
+        if (dist <= HOLD_TOLERANCE) return;
+        gesture.moved = true;
+      }
+      const pos = this.stage.getRelativePointerPosition();
+      if (!pos) return;
+      this.localPointer = pos;
+      this.refreshPointers();
+      const now = performance.now();
+      if (now - gesture.lastBroadcast >= POINTER_BROADCAST_MS) {
+        gesture.lastBroadcast = now;
+        this.connection().setPointer(pos);
+      }
+    });
+
+    const release = (e: PointerEvent) => {
+      if (this.longPress?.pointerId === e.pointerId) this.cancelLongPress();
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    this.stage.on('dragstart', () => this.cancelLongPress());
+    return () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+    };
   }
 
   /* ---------- draw & erase ---------- */
@@ -831,7 +1012,7 @@ export class Board {
         this.continueDrawing(this.gesture);
       } else if (this.gesture.kind === 'fog') {
         this.continueFog(this.gesture);
-      } else {
+      } else if (this.gesture.kind === 'erase') {
         const pos = this.stage.getPointerPosition();
         if (!pos) return;
         // Sample along the movement so fast swipes don't skip thin lines.
@@ -898,6 +1079,10 @@ export class Board {
     if (this.textEdit && this.tool() !== 'draw') this.commitText();
     const gesture = this.gesture;
     this.setGesture(undefined);
+    if (gesture?.kind === 'point') {
+      this.stopPointing();
+      return;
+    }
     if (gesture?.kind === 'fog') {
       this.endFog(gesture);
       return;
@@ -1307,6 +1492,7 @@ export class Board {
   /** A second finger arrived: whatever the first finger started is cancelled, not committed. */
   private cancelForPinch(): void {
     this.stopAnimation();
+    this.cancelLongPress();
     this.suppressTapsUntil = performance.now() + 500;
     this.cancelGesture();
     this.brushRing.visible(false);

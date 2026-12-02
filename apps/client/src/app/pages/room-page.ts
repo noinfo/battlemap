@@ -76,7 +76,8 @@ const FOG_HINTS: Record<FogShape, Record<FogMode, string>> = {
 };
 
 const TOOL_HINTS: Record<Exclude<Tool, 'draw' | 'fog'>, string> = {
-  move: 'Drag a token to move it, tap it to edit · drag empty space to pan · pinch or scroll to zoom',
+  move: 'Drag a token to move it, tap it to edit · drag empty space to pan · hold still to ping a spot',
+  ping: 'Tap the map to ping a spot – everyone sees it with your name · hold and move to point along',
   erase: 'Swipe over a drawing to erase it · Undo brings it back',
 };
 
@@ -123,6 +124,11 @@ export class RoomPage implements OnDestroy {
     { id: 'move', label: 'Move', title: 'Move tokens and the map' },
     { id: 'draw', label: 'Draw', title: 'Draw on the map like with a marker' },
     { id: 'erase', label: 'Erase', title: 'Erase lines by swiping over them' },
+    {
+      id: 'ping',
+      label: 'Ping',
+      title: 'Point something out: tap the map and everyone sees a ping with your name',
+    },
   ];
   readonly shapes: { id: StrokeShape; label: string; title: string }[] = [
     { id: 'free', label: 'Freehand', title: 'Draw freely like with a marker' },

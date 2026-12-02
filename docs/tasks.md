@@ -9,7 +9,7 @@ Work through these in order:
 
 1. ~~**Scenes & maps:** T0.3b data model with scenes → T1.4 scenes → T1.6 background upload → T1.7 grid alignment to the image~~ ✅ done 2026-11-30
 2. **Fog of war:** ~~T2.5 fog~~ ✅ 2026-12-01 → T2.2 GM drawing layer under/above fog
-3. **Ping:** T1.12 ping/pointer with fade-out
+3. ~~**Ping:** T1.12 ping/pointer with fade-out~~ ✅ 2026-12-02
 4. **Movement paths:** T2.4 paths, cleared on next turn
 
 Alongside: **iPads must work well** (T1.13) – check every new feature with touch on iPad Safari.
@@ -31,7 +31,7 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 - [~] T0.3 Data model as Yjs document structure
   - [x] T0.3a Tokens, strokes, players, settings (grid size), initiative; awareness for presence, live drags, live drawing. Persistence decided: one Yjs file per room (D7); uploads content-addressed per room (D10)
   - [x] T0.3b Scenes: `scenes` map (name, map size, background picture, grid look), `sceneId` on tokens and drawings, active scene in settings; rooms without stored scenes have the default scene "Map 1" (D13)
-  - [~] T0.3c Fog marks (`fog` map, D15) done; Path; ping in awareness (Handout later) – with priorities 3–4
+  - [~] T0.3c Fog marks (`fog` map, D15) and ping/pointer in awareness (D16) done; Path (Handout later) – with priority 4
 - [x] T0.4a Project scaffold: npm workspaces (`packages/shared`, `apps/server`, `apps/client`), strict TS, Prettier
 - [x] T0.4b Deployment for Uberspace: CI builds a self-contained release to the `deploy` branch; supervisord service + `update.sh` (`docs/deploy-uberspace.md`, D8)
 - [x] T0.4c CI: build, format check, unit tests, sync smoke test against the release bundle
@@ -63,7 +63,7 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 - [x] T1.10 Optional name plates on tokens
 - [x] T1.10a _(added)_ Duplicate tokens with automatic numbering (Rat → Rat 1 → Rat 2), placed next to the original
 - [x] T1.11 Token moving with ownership warning (non-blocking) + ownership outline while held (green = yours, red dashed = someone else's)
-- [ ] T1.12 **(priority 3)** Ping/pointer with fade-out (awareness)
+- [x] T1.12 Ping/pointer (D16): Ping tool (tap = ping, hold and move = live pointer with trail), hold still in the Move tool to ping; name pill in the player's colour on every ping, fades after ~3.5 s; above the fog, constant size on screen; edge marker with name for pings outside the view; per scene
 - [~] T1.13 _(added, ongoing)_ iPad works well: touch drag/draw/pinch, panels and dialogs in iPad Safari (portrait + landscape), no accidental page zoom/scroll; check with each new feature. Scenes/map setup checked with an emulated iPad (Chrome, touch, iPad viewport); a check on a real iPad in Safari is still to do
 
 ## Phase 2 – Table tools

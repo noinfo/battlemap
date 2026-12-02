@@ -139,3 +139,17 @@ On the iPad, pinching was too sensitive: you overshot in both directions and nev
   stores `fog: false`, so it isn't switched on again behind the GM's back. Existing maps aren't changed.
 - Hiding tokens is plain geometry in `packages/shared/src/fog.ts` (3×3 sample points per square, bounding-box
   pre-check), unit-tested, no canvas needed. Still client-side only (D1).
+
+## D16 – Pings and pointers through awareness, drawn in screen size (2026-12-02)
+
+- A ping is ephemeral, so it goes through Yjs awareness (`ping`, `pointer` in `PresenceState`), not the document: no
+  undo, nothing persisted. Each ping has a new id; receivers show each id once per client. The sender clears its ping
+  after `PING_DURATION_MS` (3.5 s), so someone joining later doesn't see old pings. At most one ping per 250 ms.
+- Who pinged is always visible: every ping and pointer carries the player's name in a pill in their colour.
+- Pings, pointers and edge markers are drawn by `board/ping-render.ts` in a group on the drawing layer (above the fog,
+  no sixth Konva layer), scaled by 1/zoom so they look the same at every zoom level. The animation only runs while
+  something is visible.
+- A ping outside the visible part of the map gets a pulsing name marker at the edge of the view pointing towards it –
+  the GM's screen share has a fixed view, and phones see only part of the map.
+- Pinging without changing tools: holding still (≤ 8 px, 550 ms) in the Move tool, on empty space or on a token. The
+  release afterwards doesn't count as a tap. iOS callouts/selection are switched off on the map for this.

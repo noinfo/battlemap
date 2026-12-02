@@ -140,7 +140,25 @@ export interface PresenceState {
     Stroke,
     'shape' | 'points' | 'color' | 'width' | 'fill' | 'text' | 'fontSize'
   > | null;
+  /**
+   * Last ping ("look here!"), shown to everyone on that scene with this player's name and colour.
+   * A new id means a new ping; the sender clears it after `PING_DURATION_MS`.
+   */
+  ping?: Ping | null;
+  /** Live pointer while holding and moving with the Ping tool (board pixels). */
+  pointer?: { sceneId: string; x: number; y: number } | null;
 }
+
+export interface Ping {
+  id: string;
+  sceneId: string;
+  /** Board pixels. */
+  x: number;
+  y: number;
+}
+
+/** How long a ping stays visible (it fades out towards the end). */
+export const PING_DURATION_MS = 3500;
 
 /** Room ids are used in URLs and file names: keep them simple. */
 export const ROOM_ID_PATTERN = /^[a-z0-9-]{3,64}$/;
