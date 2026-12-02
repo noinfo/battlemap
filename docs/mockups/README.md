@@ -1,8 +1,20 @@
 # Theme mockups (inspiration for T6.7)
 
-Four mockups of the room screen (GM view, initiative open) by the owner, 2026-12-02. They are an **idea, not a
-spec**: the themes follow their mood, but the legibility rules (spec "App looks", D18) win wherever they disagree.
-Working names: Tavern, Arcane, Starship, Terminal.
+Four mockups of the room screen (GM view, initiative open) by the owner, 2026-12-02. Keep them **loosely in mind –
+an idea, not a spec**; the legibility rules (spec "App looks", D18) win wherever they disagree.
+
+**The four themes to build (owner's decision, 2026-12-02):**
+
+| Theme         | Based on                                                                           |
+| ------------- | ---------------------------------------------------------------------------------- |
+| Fantasy light | Mockup 1 (Tavern) – the most usable one and **the base for all four**              |
+| Fantasy dark  | Tavern's structure in dark colours; a little of Arcane's mood (deep colours, gold) |
+| Sci-fi light  | No mockup – Tavern's structure with Starship's shapes and font in light colours    |
+| Sci-fi dark   | Starship (mockup 3), with a little of Terminal's character                         |
+
+"Based on Tavern" means the same layout, sizes and level of decoration; the themes differ in colours, fonts, shapes and
+small decorations. Arcane and Terminal are not built as themes of their own. The current plain look stays the default
+("Paper").
 
 ## 1 – Tavern (fantasy, light) – `theme-1-tavern.jpg`
 
