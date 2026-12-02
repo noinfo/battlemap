@@ -882,8 +882,8 @@ export class Board {
   }
 
   /**
-   * Ping tool: press = ping, hold and move = live pointer. Move tool: hold still on the map
-   * (also on a token) to ping without switching tools.
+   * Ping tool: press = ping, hold and move = live pointer. Without switching tools: right-click
+   * with a mouse; holding a finger still in the Move tool on touch screens.
    */
   private setupPing(): () => void {
     this.stage.on('pointerdown', (e) => {
@@ -891,13 +891,21 @@ export class Board {
       const screen = this.stage.getPointerPosition();
       const pos = this.stage.getRelativePointerPosition();
       if (!screen || !pos) return;
+      if (isPingClick(e.evt)) {
+        // Mouse: right-click pings, in every tool.
+        this.pingAt(pos);
+        this.suppressTapsUntil = performance.now() + 500; // no select / deselect
+        return;
+      }
+      if (e.evt.button !== 0) return;
       if (this.tool() === 'ping') {
         this.pingAt(pos);
         this.setGesture(
           { kind: 'point', start: screen, moved: false, lastBroadcast: 0 },
           e.evt.pointerId,
         );
-      } else if (this.tool() === 'move') {
+      } else if (this.tool() === 'move' && e.evt.pointerType !== 'mouse') {
+        // Touch and pen only: holding a finger still pings. (A resting mouse never pings.)
         this.cancelLongPress();
         const timer = setTimeout(() => {
           this.longPress = undefined;
@@ -946,7 +954,12 @@ export class Board {
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', release);
     this.stage.on('dragstart', () => this.cancelLongPress());
+    // Right-click is the ping on the map, not the browser menu.
+    const noMenu = (e: MouseEvent) => e.preventDefault();
+    const el = this.stage.container();
+    el.addEventListener('contextmenu', noMenu);
     return () => {
+      el.removeEventListener('contextmenu', noMenu);
       window.removeEventListener('pointerup', release);
       window.removeEventListener('pointercancel', release);
     };
@@ -971,7 +984,7 @@ export class Board {
         this.commitText();
         return;
       }
-      if (!e.evt.isPrimary) return;
+      if (!e.evt.isPrimary || isPingClick(e.evt)) return;
       const tool = this.tool();
       if (tool === 'draw') {
         const shape = this.drawShape();
@@ -1532,6 +1545,16 @@ function updateMeasureLabel(
   // Keep the label the same size on screen regardless of zoom.
   label.scale({ x: 1 / scale, y: 1 / scale });
   label.position({ x: pos.x + 14 / scale, y: pos.y + 14 / scale });
+}
+
+/**
+ * Mouse right-click. On a Mac, Ctrl + click is the system's right-click, so it counts too
+ * (browsers report it as a left click with Ctrl held).
+ */
+function isPingClick(e: PointerEvent): boolean {
+  if (e.pointerType !== 'mouse') return false;
+  const macCtrlClick = e.button === 0 && e.ctrlKey && /Mac/.test(navigator.platform);
+  return e.button === 2 || macCtrlClick;
 }
 
 function clamp(value: number, min: number, max: number): number {

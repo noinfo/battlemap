@@ -151,5 +151,7 @@ On the iPad, pinching was too sensitive: you overshot in both directions and nev
   something is visible.
 - A ping outside the visible part of the map gets a pulsing name marker at the edge of the view pointing towards it –
   the GM's screen share has a fixed view, and phones see only part of the map.
-- Pinging without changing tools: holding still (≤ 8 px, 550 ms) in the Move tool, on empty space or on a token. The
-  release afterwards doesn't count as a tap. iOS callouts/selection are switched off on the map for this.
+- Pinging without changing tools: with a mouse, right-click (every tool; the browser menu is switched off on the map;
+  a Mac's Ctrl+click counts as right-click). With touch or pen, holding still (≤ 8 px, 550 ms) in the Move tool, on
+  empty space or on a token. A mouse never pings by holding, so a resting cursor or a slow click doesn't ping. The
+  release afterwards doesn't count as a tap. iOS callouts/selection are switched off on the map for the hold.

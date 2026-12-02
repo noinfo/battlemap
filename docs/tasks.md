@@ -63,7 +63,7 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 - [x] T1.10 Optional name plates on tokens
 - [x] T1.10a _(added)_ Duplicate tokens with automatic numbering (Rat → Rat 1 → Rat 2), placed next to the original
 - [x] T1.11 Token moving with ownership warning (non-blocking) + ownership outline while held (green = yours, red dashed = someone else's)
-- [x] T1.12 Ping/pointer (D16): Ping tool (tap = ping, hold and move = live pointer with trail), hold still in the Move tool to ping; name pill in the player's colour on every ping, fades after ~3.5 s; above the fog, constant size on screen; edge marker with name for pings outside the view; per scene
+- [x] T1.12 Ping/pointer (D16): Ping tool (tap = ping, hold and move = live pointer with trail), right-click pings in every tool (mouse), holding a finger still pings in the Move tool (touch); name pill in the player's colour on every ping, fades after ~3.5 s; above the fog, constant size on screen; edge marker with name for pings outside the view; per scene
 - [~] T1.13 _(added, ongoing)_ iPad works well: touch drag/draw/pinch, panels and dialogs in iPad Safari (portrait + landscape), no accidental page zoom/scroll; check with each new feature. Scenes/map setup checked with an emulated iPad (Chrome, touch, iPad viewport); a check on a real iPad in Safari is still to do
 
 ## Phase 2 – Table tools

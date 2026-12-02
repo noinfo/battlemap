@@ -96,7 +96,9 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 8. **Pointer/ping**: "look here!" marks that everyone sees, always with the **name of who pinged** in their colour.
    - **Ping tool:** tap/click the map → pulsing rings plus a name pill; it fades out after about 3.5 s.
      Holding and moving shows a **live pointer** (dot, name and a short fading trail) to everyone until released.
-   - **Move tool:** hold still on the map (also on a token) for about half a second to ping without switching tools.
+   - **Without switching tools:** right-click with a mouse (in every tool, also on a token; on a Mac Ctrl+click works
+     too, as the system's right-click). On touch screens, hold a finger still on the map for about half a second in the
+     Move tool. A mouse never pings just by resting or holding the button.
    - Pings sit above the fog and stay the same size on screen at any zoom. If a ping is outside someone's view, a
      pulsing name marker at the edge of their view points towards it (important for the GM's screen share).
    - Pings belong to the scene they were made on; only people looking at that scene see them.
