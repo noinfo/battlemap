@@ -135,6 +135,15 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 - **Everyone can edit it** (the GM sometimes delegates initiative to a player). All changes are undoable.
 - Planned: "Next turn" also clears the previous movement paths (T2.4).
 
+## App looks (themes) _(planned)_
+
+- Everyone can switch the look of the app (colours, fonts, buttons, panels), e.g. fantasy or sci-fi. The choice is
+  per device and doesn't affect anyone else. The current look stays the default ("Paper").
+- Looks change the interface around the map, not the meaning of things: player colours, token colours, the ownership
+  outline and warnings keep their colours in every look. The map itself (paper, grid, fog) is unchanged for now.
+- Every look stays readable (contrast is checked automatically) and keeps the big touch targets.
+- Later and low priority: map grounds for scenes without a picture, and a look the GM suggests for the whole room.
+
 ## Handouts
 
 - The GM uploads an image or PDF and reveals it to **everyone** (default).

@@ -171,3 +171,24 @@ On the iPad, pinching was too sensitive: you overshot in both directions and nev
 - Drawing under the fog on a map without fog does **not** switch fog on (unlike a new map picture, D15): mid-session
   that would suddenly cover the whole map for the players. Instead the options bar says "No fog on this map –
   everyone sees it" next to a "Cover map with fog" button.
+
+## D18 – Themes as CSS custom properties, one folder per theme _(proposed, 2026-12-02)_
+
+Goal: adding a look must not touch other code, and new features must not need extra work per look.
+
+- **Two levels.** Themes only set _semantic tokens_ (CSS custom properties such as `--surface`, `--surface-raised`,
+  `--text`, `--text-muted`, `--accent`, `--on-accent`, `--border`, `--danger`, `--selected`, `--radius`,
+  `--font-ui`, `--font-heading`, `--shadow`, optional `--texture-panel`). Components never use raw colours or fonts, only
+  tokens and the shared building blocks (buttons, panels, segmented groups …) from the global styles. A new feature
+  built from those building blocks looks right in every theme without extra work.
+- **One folder per theme** (`apps/client/src/themes/<id>/`: `theme.css` scoped to `[data-theme="<id>"]`,
+  `theme.json` with name, light/dark and preview colours, plus fonts/textures). A build step generates the list of
+  themes from the folders; no other code changes. Unknown or missing tokens fall back to the default theme.
+- **Per device**, in localStorage, applied by a tiny inline script in `index.html` before Angular starts (no flash).
+  Theme CSS and fonts are loaded only for the chosen theme. Fonts are self-hosted (privacy, offline-friendly).
+- **What themes don't change:** meaning-carrying colours (player and token colours, ownership outline, fog, ping name
+  pills) and the Konva map. Canvas parts that should follow the theme later read the tokens via `getComputedStyle`.
+- **Guardrails in CI:** a style check rejects colour literals and font families outside `themes/`; a theme check makes
+  sure every theme defines all tokens and meets contrast minimums.
+- Rejected: Angular Material theming (a large dependency and a different component set for a small app); a theme
+  object in TypeScript (styles would have to be bound in every component).

@@ -11,10 +11,12 @@ Work through these in order:
 2. ~~**Fog of war:** T2.5 fog → T2.2 GM drawing layer under/above fog~~ ✅ 2026-12-02
 3. ~~**Ping:** T1.12 ping/pointer with fade-out~~ ✅ 2026-12-02
 4. ~~**Movement paths:** T2.4~~ – moved to _later_ (2026-12-02)
+5. **App looks (themes):** Phase 6 – T6.1 tokens → T6.2 shared UI building blocks → T6.3 guardrail → T6.4 theme
+   loader → T6.5 picker → T6.6 theme check → T6.7 first themes (planned 2026-12-02, D18)
 
 Alongside: **iPads must work well** (T1.13) – check every new feature with touch on iPad Safari.
 
-**Later (not off the table):** movement paths (T2.4), phone controller view (Phase 3), handouts (T2.6, T4.4), linting (T0.4e), coordinate display modes (T1.8b), Phase 4 polish and extras (incl. the token drawers idea, T4.6).
+**Later (not off the table):** themed map grounds for scenes without a picture (T6.8), room-wide themes (T6.9), movement paths (T2.4), phone controller view (Phase 3), handouts (T2.6, T4.4), linting (T0.4e), coordinate display modes (T1.8b), Phase 4 polish and extras (incl. the token drawers idea, T4.6).
 
 ## Status at a glance (2026-11-30)
 
@@ -92,6 +94,32 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 - [ ] T4.3 Dice roller with shared log (optional)
 - [ ] T4.4 Private handouts
 - [ ] T4.6 _(idea, optional)_ Token drawers: the GM (maybe also players, e.g. for many summons) prepares tokens in a private drawer that others can't see, then puts them on a map quickly when needed
+
+## Phase 6 – App looks (themes) _(planned 2026-12-02, D18)_
+
+Goal: switchable looks for the app (e.g. two fantasy and two sci-fi looks) where a new look is one folder and new
+features get every look for free.
+
+- [ ] T6.1 Design tokens: define the semantic token set (surfaces, text, accent, borders, states, radius, fonts,
+      shadows, optional textures) and replace the ~90 colour literals in component styles and inline component styles
+      with them. The current look becomes the default theme "Paper"; no visual change.
+- [ ] T6.2 Shared UI building blocks in the global styles: buttons (normal / primary / danger / selected /
+      icon-only), segmented groups, inputs, selects, sliders, panels, dialogs, bottom sheets, toolbars, toasts, hint bar,
+      badges. Components use these instead of their own button and panel styles (today 10+ local `button` rules).
+- [ ] T6.3 Guardrail in CI: component styles may only use tokens – no colour literals or font families outside
+      `themes/` (small script, part of the format check); rule added to `CLAUDE.md`.
+- [ ] T6.4 Theme loader: one folder per theme (`theme.css` with the token values, `theme.json` with name, light/dark,
+      preview colours, optional fonts and textures); a build step lists the folders, so adding a theme needs no other
+      code change. Chosen per device (localStorage), applied before the first paint (no flash of the default look);
+      theme files and fonts load only when chosen; fonts self-hosted (no external font services).
+- [ ] T6.5 Theme picker: on the start page and in the room (small "Look" menu), with a preview swatch per theme.
+- [ ] T6.6 Theme check in CI: every theme sets all tokens and meets contrast minimums (text on surfaces, text on
+      accent, selected states), so a new theme can't make the app unreadable.
+- [ ] T6.7 First themes: two fantasy and two sci-fi looks (from the owner's ideas), checked on desktop, phone and iPad.
+- [ ] T6.8 _(later, low priority)_ Map grounds for scenes without a picture (parchment, stone, cave …) with matching grid
+      colours – per scene, chosen by the GM.
+- [ ] T6.9 _(later, low priority)_ Room-wide theme suggested by the GM (default look for everyone in the room; each
+      device can still override).
 
 ## Phase 5 – Reality check
 
