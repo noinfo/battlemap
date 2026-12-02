@@ -13,8 +13,10 @@ an idea, not a spec**; the legibility rules (spec "App looks", D18) win wherever
 | Sci-fi dark   | Starship (mockup 3), with a little of Terminal's character                         |
 
 "Based on Tavern" means the same layout, sizes and level of decoration; the themes differ in colours, fonts, shapes and
-small decorations. Arcane and Terminal are not built as themes of their own. The current plain look stays the default
-("Paper").
+small decorations. Arcane and Terminal are not built as themes of their own.
+
+Besides these four, the plain look stays: **Paper light** (today's look, the default) and **Paper dark** (the same plain
+look in dark colours) – six themes in total.
 
 ## 1 – Tavern (fantasy, light) – `theme-1-tavern.jpg`
 

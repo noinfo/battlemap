@@ -11,7 +11,7 @@ Work through these in order:
 2. ~~**Fog of war:** T2.5 fog → T2.2 GM drawing layer under/above fog~~ ✅ 2026-12-02
 3. ~~**Ping:** T1.12 ping/pointer with fade-out~~ ✅ 2026-12-02
 4. ~~**Movement paths:** T2.4~~ – moved to _later_ (2026-12-02)
-5. **App looks (themes):** Phase 6 – T6.1 tokens → T6.2 shared UI components → T6.2b UI gallery → T6.3 guardrail → T6.4 theme
+5. **App looks (themes):** last version before theming tagged `v0.9-before-themes` (to go back if needed) · Phase 6 – T6.1 tokens → T6.2 shared UI components → T6.2b UI gallery → T6.3 guardrail → T6.4 theme
    loader → T6.5 picker → T6.6 theme check → T6.7 first themes (planned 2026-12-02, D18)
 
 Alongside: **iPads must work well** (T1.13) – check every new feature with touch on iPad Safari.
@@ -124,10 +124,13 @@ features get every look for free.
       vs. unselected); fails the build otherwise. Themes can't change sizes, spacing or the body font size (those tokens
       aren't themeable). Plus a screenshot script that renders the main screens (start page, room toolbar and panels,
       dialogs, phone layout) in every theme for review by eye.
-- [ ] T6.7 First themes: **Fantasy light** (base: mockup 1 "Tavern", the most usable), **Fantasy dark**, **Sci-fi
-      light**, **Sci-fi dark** – all built on Tavern's structure, the mockups only loosely in mind (`docs/mockups/`);
-      "Paper" (today's look) stays the default. Checked on desktop, phone and iPad; a look that can't pass T6.6 is
-      adjusted (e.g. plainer body font, darker text), never exempted.
+- [ ] T6.7 First themes, six in total:
+  - **Paper light** – today's plain look, stays the default (made in T6.1, no visual change);
+  - **Paper dark** – the same plain look in dark colours (a plain dark mode, no decoration);
+  - **Fantasy light** (base: mockup 1 "Tavern", the most usable), **Fantasy dark**, **Sci-fi light**, **Sci-fi dark** –
+    all built on Tavern's structure, the mockups only loosely in mind (`docs/mockups/`).
+    Checked on desktop, phone and iPad; a look that can't pass T6.6 is adjusted (e.g. plainer body font, darker text),
+    never exempted.
 - [ ] T6.8 _(later, low priority)_ Map grounds for scenes without a picture (parchment, stone, cave …) with matching grid
       colours – per scene, chosen by the GM.
 - [ ] T6.9 _(later, low priority)_ Room-wide theme suggested by the GM (default look for everyone in the room; each
