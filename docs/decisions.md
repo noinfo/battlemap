@@ -185,6 +185,11 @@ Goal: adding a look must not touch other code, and new features must not need ex
   selectors (`button[appButton]`, `input[appField]`) instead of being wrapped, so keyboard use, focus, forms, `disabled`
   and screen readers keep the browser's behaviour. Each component owns its styles (tokens only); a developer page
   `/ui` shows them all for review and screenshots.
+- **Theme API = tokens + stable component hooks.** Besides tokens, a theme's CSS may style the shared components through
+  documented, stable class names on their parts (e.g. `.ui-button`, `.ui-panel__title`, `.ui-hint-bar`) – shapes
+  (pills, cut corners via `clip-path`), case and letter spacing for labels, borders, and decorations such as text
+  prefixes (`::before`). It may not target feature components or the map. So the mockups' looks (D18 inspiration in
+  `docs/mockups/`) are possible, and a new feature still gets them for free by using the shared components.
 - **One folder per theme** (`apps/client/src/themes/<id>/`: `theme.css` scoped to `[data-theme="<id>"]`,
   `theme.json` with name, light/dark and preview colours, plus fonts/textures). A build step generates the list of
   themes from the folders; no other code changes. Unknown or missing tokens fall back to the default theme.

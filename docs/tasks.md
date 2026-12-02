@@ -108,7 +108,8 @@ features get every look for free.
       group, text field, select, slider, side panel / bottom sheet, dialog, toolbar, toast, hint bar, badge/pill.
       Buttons and fields use attribute selectors on the native elements (e.g. `button[appButton]`), so keyboard,
       focus, forms and screen readers keep working. All existing screens are switched over; today only the icon and
-      the colour picker are shared components, and 10+ places style their own buttons.
+      the colour picker are shared components, and 10+ places style their own buttons. Every component exposes stable
+      class names for its parts (`.ui-button`, `.ui-panel__title` …) as the documented hooks themes may style (D18).
 - [ ] T6.2b UI gallery: a small developer page (`/ui`, not linked in the app) showing every building block in every
       state; the theme screenshot script (T6.6) renders it in every theme.
 - [ ] T6.3 Guardrail in CI: component styles may only use tokens – no colour literals or font families outside
@@ -123,7 +124,9 @@ features get every look for free.
       vs. unselected); fails the build otherwise. Themes can't change sizes, spacing or the body font size (those tokens
       aren't themeable). Plus a screenshot script that renders the main screens (start page, room toolbar and panels,
       dialogs, phone layout) in every theme for review by eye.
-- [ ] T6.7 First themes: two fantasy and two sci-fi looks (loosely based on the owner's four mockup screenshots), checked on desktop, phone and iPad;
+- [ ] T6.7 First themes: Tavern and Arcane (fantasy), Starship and Terminal (sci-fi), loosely based on the owner's
+      four mockups (`docs/mockups/`, with notes on what to keep and what to adjust for legibility); checked on desktop,
+      phone and iPad;
       a look that can't pass T6.6 is adjusted (e.g. plainer body font, darker text), never exempted.
 - [ ] T6.8 _(later, low priority)_ Map grounds for scenes without a picture (parchment, stone, cave …) with matching grid
       colours – per scene, chosen by the GM.
