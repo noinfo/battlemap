@@ -179,8 +179,12 @@ Goal: adding a look must not touch other code, and new features must not need ex
 - **Two levels.** Themes only set _semantic tokens_ (CSS custom properties such as `--surface`, `--surface-raised`,
   `--text`, `--text-muted`, `--accent`, `--on-accent`, `--border`, `--danger`, `--selected`, `--radius`,
   `--font-ui`, `--font-heading`, `--shadow`, optional `--texture-panel`). Components never use raw colours or fonts, only
-  tokens and the shared building blocks (buttons, panels, segmented groups …) from the global styles. A new feature
-  built from those building blocks looks right in every theme without extra work.
+  tokens and the shared UI components (buttons, panels, segmented groups …) in `app/ui/`. A new feature built from
+  those components looks right in every theme without extra work.
+- **Shared UI as Angular components**, standalone with signal inputs. Native controls are enhanced through attribute
+  selectors (`button[appButton]`, `input[appField]`) instead of being wrapped, so keyboard use, focus, forms, `disabled`
+  and screen readers keep the browser's behaviour. Each component owns its styles (tokens only); a developer page
+  `/ui` shows them all for review and screenshots.
 - **One folder per theme** (`apps/client/src/themes/<id>/`: `theme.css` scoped to `[data-theme="<id>"]`,
   `theme.json` with name, light/dark and preview colours, plus fonts/textures). A build step generates the list of
   themes from the folders; no other code changes. Unknown or missing tokens fall back to the default theme.

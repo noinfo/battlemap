@@ -17,3 +17,4 @@ Read `docs/spec.md`, `docs/tasks.md` and `docs/decisions.md` before starting wor
 - Board rendering with Konva; one Konva layer per board layer from the spec.
 - All shared state lives in the Yjs document. Ephemeral state (presence, pings, live drags) goes through Yjs awareness.
 - Grid coordinates: letters for columns, numbers for rows (e.g. `C7`).
+- UI: build screens from the shared components in `apps/client/src/app/ui/` (once Phase 6 has them); style only with theme tokens, never raw colours or fonts (D18).

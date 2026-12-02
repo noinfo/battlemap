@@ -11,7 +11,7 @@ Work through these in order:
 2. ~~**Fog of war:** T2.5 fog → T2.2 GM drawing layer under/above fog~~ ✅ 2026-12-02
 3. ~~**Ping:** T1.12 ping/pointer with fade-out~~ ✅ 2026-12-02
 4. ~~**Movement paths:** T2.4~~ – moved to _later_ (2026-12-02)
-5. **App looks (themes):** Phase 6 – T6.1 tokens → T6.2 shared UI building blocks → T6.3 guardrail → T6.4 theme
+5. **App looks (themes):** Phase 6 – T6.1 tokens → T6.2 shared UI components → T6.2b UI gallery → T6.3 guardrail → T6.4 theme
    loader → T6.5 picker → T6.6 theme check → T6.7 first themes (planned 2026-12-02, D18)
 
 Alongside: **iPads must work well** (T1.13) – check every new feature with touch on iPad Safari.
@@ -103,9 +103,14 @@ features get every look for free.
 - [ ] T6.1 Design tokens: define the semantic token set (surfaces, text, accent, borders, states, radius, fonts,
       shadows, optional textures) and replace the ~90 colour literals in component styles and inline component styles
       with them. The current look becomes the default theme "Paper"; no visual change.
-- [ ] T6.2 Shared UI building blocks in the global styles: buttons (normal / primary / danger / selected /
-      icon-only), segmented groups, inputs, selects, sliders, panels, dialogs, bottom sheets, toolbars, toasts, hint bar,
-      badges. Components use these instead of their own button and panel styles (today 10+ local `button` rules).
+- [ ] T6.2 Shared UI building blocks as **reusable standalone Angular components** in `app/ui/` (signal inputs, styled
+      only with tokens): button (normal / primary / danger / selected / icon-only, label hidden on phones), segmented
+      group, text field, select, slider, side panel / bottom sheet, dialog, toolbar, toast, hint bar, badge/pill.
+      Buttons and fields use attribute selectors on the native elements (e.g. `button[appButton]`), so keyboard,
+      focus, forms and screen readers keep working. All existing screens are switched over; today only the icon and
+      the colour picker are shared components, and 10+ places style their own buttons.
+- [ ] T6.2b UI gallery: a small developer page (`/ui`, not linked in the app) showing every building block in every
+      state; the theme screenshot script (T6.6) renders it in every theme.
 - [ ] T6.3 Guardrail in CI: component styles may only use tokens – no colour literals or font families outside
       `themes/` (small script, part of the format check); rule added to `CLAUDE.md`.
 - [ ] T6.4 Theme loader: one folder per theme (`theme.css` with the token values, `theme.json` with name, light/dark,
@@ -118,7 +123,7 @@ features get every look for free.
       vs. unselected); fails the build otherwise. Themes can't change sizes, spacing or the body font size (those tokens
       aren't themeable). Plus a screenshot script that renders the main screens (start page, room toolbar and panels,
       dialogs, phone layout) in every theme for review by eye.
-- [ ] T6.7 First themes: two fantasy and two sci-fi looks (from the owner's ideas), checked on desktop, phone and iPad;
+- [ ] T6.7 First themes: two fantasy and two sci-fi looks (loosely based on the owner's four mockup screenshots), checked on desktop, phone and iPad;
       a look that can't pass T6.6 is adjusted (e.g. plainer body font, darker text), never exempted.
 - [ ] T6.8 _(later, low priority)_ Map grounds for scenes without a picture (parchment, stone, cave …) with matching grid
       colours – per scene, chosen by the GM.
