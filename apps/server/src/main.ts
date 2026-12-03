@@ -22,7 +22,8 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ noServer: true });
+// ws allows 100 MB per message by default; 16 MB still fits a full sync of a very large room.
+const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
 const alive = new WeakMap<WebSocket, boolean>();
 
 server.on('upgrade', (req, socket, head) => {
@@ -37,7 +38,13 @@ server.on('upgrade', (req, socket, head) => {
   wss.handleUpgrade(req, socket, head, (conn) => {
     alive.set(conn, true);
     conn.on('pong', () => alive.set(conn, true));
-    rooms.get(roomId).addConnection(conn);
+    try {
+      rooms.get(roomId).addConnection(conn);
+    } catch (err) {
+      // E.g. an unreadable room file: fail this room only, never crash the server for every room.
+      console.error(`[room ${roomId}] failed to open`, err);
+      conn.close(1011, 'Room could not be opened');
+    }
   });
 });
 

@@ -40,7 +40,8 @@ The account runs Uberspace 7; migrating to 8 only if needed. Uberspace offers se
 The official `@y/websocket-server` currently depends on Yjs 14 pre-releases, while the `y-websocket` client uses stable Yjs 13. Mixing them is risky, so the server implements the y-websocket wire protocol itself (`apps/server/src/room.ts`, ~200 lines) on `yjs@13` + `y-protocols`, the same versions as the client.
 
 - Rooms are loaded from disk on first join and kept in memory for 60 s after the last player leaves, so quick reconnects don't reload.
-- Persistence: one file per room (`data/rooms/<room>.ydoc`, full Yjs state), written debounced (1 s, at most every 5 s), atomically (temp file + rename), and flushed on shutdown (SIGTERM/SIGINT).
+- Persistence: one file per room (`data/rooms/<room>.ydoc`, full Yjs state), written debounced (1 s, at most every 5 s), atomically (temp file + rename), and flushed on shutdown (SIGTERM/SIGINT). If a save fails (e.g. disk full), the room stays in memory and is retried; it is never unloaded with unsaved changes.
+- A room whose file can't be opened fails alone (connection closed with 1011); it never crashes the server for the other rooms. WebSocket messages are limited to 16 MB (ws default: 100 MB).
 - WebSocket ping every 25 s detects dead connections and keeps idle ones alive behind the Uberspace proxy.
 - The same Node process serves the built Angular app (SPA fallback) and `/healthz`.
 - Room ids are restricted to `[a-z0-9-]{3,64}` (used in URLs and file names).
@@ -74,6 +75,8 @@ same risk, and building Angular on a shared host is heavy anyway.
 - The server accepts PNG/JPEG/WebP only (detected from the file's bytes, not the client's content type), max 2 MB, and
   stores it as `data/uploads/<room>/<sha256>.<ext>`. Identical pictures are stored once; files are served with
   long-term caching because their content never changes.
+- Uploads need no login, so their total size is capped at 2 GB (well below the Uberspace quota): a flood of uploads
+  answers 507 instead of filling the disk that room saves need.
 
 ## D11 – Drawing as vector strokes; whole-line eraser; per-user undo (2026-11-30)
 

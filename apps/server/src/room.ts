@@ -195,8 +195,14 @@ export class Room {
   }
 
   private async unloadIfIdle(): Promise<void> {
+    this.unloadTimer = undefined;
     await this.flush();
     if (this.conns.size > 0) return;
+    if (this.dirty) {
+      // The save failed (e.g. disk full): keep the room in memory and retry, never drop changes.
+      this.unloadTimer = setTimeout(() => void this.unloadIfIdle(), UNLOAD_AFTER_IDLE_MS);
+      return;
+    }
     this.options.onUnload(this);
     this.awareness.destroy();
     this.doc.destroy();

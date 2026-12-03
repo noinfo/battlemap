@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   API_PATH,
@@ -130,6 +131,7 @@ export function createApiHandler(
     const type = sniffImageType(data);
     if (!type) throw new HttpError(415, 'unsupported-image');
     const name = await uploads.save(roomId, data, type);
+    if (!name) throw new HttpError(507, 'storage-full');
     const body: ImageUploadResponse = { url: `${UPLOADS_PATH}/${roomId}/${name}` };
     sendJson(res, 201, body);
   }
@@ -154,7 +156,8 @@ export function createApiHandler(
       res.end();
       return;
     }
-    fs.createReadStream(resolved.file).pipe(res);
+    // pipeline handles read errors; a bare pipe would crash the process.
+    pipeline(fs.createReadStream(resolved.file), res, () => undefined);
   }
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<boolean> => {

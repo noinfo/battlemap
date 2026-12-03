@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -83,6 +84,7 @@ export function createStaticHandler(rootDir: string) {
       res.end();
       return;
     }
-    fs.createReadStream(file).pipe(res);
+    // pipeline handles read errors (file gone mid-deploy); a bare pipe would crash the process.
+    pipeline(fs.createReadStream(file), res, () => undefined);
   };
 }
