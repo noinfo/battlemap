@@ -218,3 +218,17 @@ Goal: adding a look must not touch other code, and new features must not need ex
   components can't render into `<input>`; the file chooser is its own component. The top bar sits above the other bars
   and panels so its menu isn't covered. A content hash in the stylesheet address (`?v=`) keeps browsers from showing an
   outdated theme after an update.
+
+## D19 – The page never scrolls while a room is shown (iOS touch offsets, 2026-12-03)
+
+On an iPhone (16 Pro, Safari) pings first landed 1.5–2.5 squares below the finger and buttons didn't react until the
+map had been scrolled. The room is a fixed layer over the whole screen; when the page underneath is still scrolled –
+coming from the scrolled start page (longer since the Look card), or after the keyboard of the join form, the GM
+dialog or the Text tool pushed the page up – iOS Safari draws the layer in place but hit-tests touches as if it were
+shifted by that offset, until the next scroll gesture.
+
+- While a room is shown (`core/page-lock.ts`): `html` and `body` get `overflow: hidden` and `overscroll-behavior:
+none`, and any leftover scroll offset is removed right away and whenever the visible area changes (keyboard closed,
+  rotation, focus leaves a field) – but never while someone is typing, because the keyboard moves the page on purpose.
+- The router scrolls every new page to the top.
+- Chrome's device emulation doesn't show the Safari behaviour; the fix needs a check on a real iPhone.

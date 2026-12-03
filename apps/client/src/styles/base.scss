@@ -39,6 +39,14 @@ a {
   color: var(--link);
 }
 
+// While a room is shown the page itself never scrolls (iOS touch offsets, D19 / page-lock.ts).
+html.page-locked,
+html.page-locked body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 ::placeholder {
   color: var(--text-muted);
   opacity: 1;

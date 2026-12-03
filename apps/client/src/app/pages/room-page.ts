@@ -26,6 +26,7 @@ import { Board, type Tool } from '../board/board';
 import { DEFAULT_ZOOM, formatZoom, MAX_ZOOM, MIN_ZOOM } from '../board/zoom';
 import { ApiService } from '../core/api';
 import { IdentityService, PLAYER_COLORS } from '../core/identity.service';
+import { lockPageScroll } from '../core/page-lock';
 import { RoomConnection } from '../core/room-connection';
 import { GmDialog } from '../room/gm-dialog';
 import { InitiativePanel } from '../room/initiative-panel';
@@ -271,6 +272,12 @@ export class RoomPage implements OnDestroy {
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    // While the room is shown the page never scrolls – otherwise iOS Safari mixes up where
+    // touches land (D19).
+    effect((onCleanup) => {
+      if (this.connection()) onCleanup(lockPageScroll(document));
+    });
+
     effect(() => {
       const settings: DrawSettings = {
         color: this.penColor(),
