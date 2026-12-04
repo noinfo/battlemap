@@ -236,68 +236,87 @@ none`, and any leftover scroll offset is removed right away and whenever the vis
 - The router scrolls every new page to the top.
 - Chrome's device emulation doesn't show the Safari behaviour; the fix needs a check on a real iPhone.
 
-## D20 – Private access: passkey accounts, by invite or approved request (2026-12-04, planned)
+## D20 – Private access: personal invite links and a long-lived cookie (2026-12-04, planned)
 
 Until now the room name was the only key. Suggested names have about 4.7 million combinations, and
 `GET /api/rooms/<room>` answered "exists" without a rate limit, so all rooms could be found in hours. Threat model
-(owner's decision 2026-12-04): **protect against strangers**. Players remain trusted friends, so D1 and D9 stay as they
-are, and GM rights are still enforced in the UI only.
+(owner's decision 2026-12-04): **keep strangers out**, with as little friction for players as possible. Players remain
+trusted friends, so D1 and D9 stay as they are, and GM rights are still enforced in the UI only. This is "good enough
+for a hobby tool", not bank-grade security.
 
-- **Gate the data, not the app.** Without an approved session the server answers 401 for `/api/*` (except
-  `/api/auth/*`) and `/uploads/*`, and refuses the WebSocket upgrade. The Angular app itself stays public (the code is
-  open source anyway) and shows the "private" page. Room names don't need to be secret any more.
-- **Passkeys only** (WebAuthn, discoverable credentials, user verification required), taken from the owner's passkey
-  prototype: one-tap "Continue", autofill sign-in, add-device QR link, Signal API. The server stores no email or
-  password; per user a random id, name, role and status, and per passkey the public key. `RP_ID` =
-  `battlemap.noinfo.de`.
-- **Sessions** are server-side records behind an HttpOnly, `SameSite=Lax`, Secure cookie (only its SHA-256 is
-  stored), 90 days sliding, revocable. Blocking a user deletes their sessions; the WebSocket connections of a blocked
-  user are closed.
-- **Users have a status** `pending | approved | blocked` and a role `player | admin`. Invites are single-use link tokens
-  (purpose `invite`, 7 days, optional preset name and role). An invite creates an _approved_ user. A request creates a
-  _pending_ user. Because the request is an account with a session, the same device can't ask twice; it sees
-  "Waiting". Limits against a flood from many browsers: at most 20 open requests, and 5 requests per IP per day.
-- **First admin:** `node server/main.mjs admin-invite` on the server prints an admin invite link. There's no admin
-  password in the config.
-- **Adapted from the prototype, not copied:**
-  - no Express or cookie-parser; the routes go into the existing plain `node:http` API handler;
-  - storage is one JSON file `data/auth.json`, written atomically like the room files (one process, a small group);
-  - left out: DBSC (Chrome on Windows only, never checked in a real browser; it can come back later) and recovery
-    codes (the admin's "new device link" replaces them);
-  - added: the user status, the invite and request flows, and the admin endpoints.
-- **New dependencies:** `@simplewebauthn/server` and `@simplewebauthn/browser`. They are plain JavaScript, so the
-  esbuild single-file release (D8) stays possible; the release smoke test proves it.
+**Rejected for now:** passkey accounts with request-access (the owner's passkey prototype). They need more code, new
+dependencies and sign-in screens. They can come later as a second way to get the same session cookie, so nothing
+built now is wasted. **Also rejected: HTTP Basic auth as a fallback.** It only adds a second, weaker way to get a cookie
+(human-chosen passwords), plus a confusing browser popup and logins that are hard to end. A new device just opens the
+same personal link again.
+
+- **The gate is a session cookie, default deny.** One function, `personFromCookieHeader`, runs first for every HTTP
+  request and on every WebSocket upgrade (the upgrade bypasses the HTTP handler). Without a valid session:
+  - page requests get a small standalone "private" page (status 401);
+  - `/api/*` and `/uploads/*` get 401;
+  - the WebSocket upgrade is refused.
+
+  Open without a cookie: `/join`, `/healthz` (needed by `update.sh`) and the few files the private page uses. The
+  Angular app is gated too.
+
+- **Personal invite links:** `/join?k=<token>`. The token is 32 random bytes, and only its SHA-256 is stored.
+  - **Valid link:** create a session, set the cookie, redirect to `/` with `Referrer-Policy: no-referrer`.
+  - **Invalid link:** "This link no longer works".
+  - The link is reusable, so the same person can add a second device. `rotate` replaces it, and existing sessions
+    stay.
+  - Failed `/join` attempts are rate-limited per client.
+  - The token appears in Uberspace's nginx access log. Only the owner can read that log, so it's accepted. Our server
+    logs no URLs.
+- **Cookie `bm_session`:** 32 random bytes, stored only as SHA-256; HttpOnly, `SameSite=Lax` (so links from chat apps
+  work), Secure in production, valid for 1 year and renewed at most once a day. Not signed: a random id stored hashed
+  needs no secret, so there is no `AUTH_COOKIE_SECRET`. Logging everyone out = deleting `sessions.json`.
+- **Two files, so the command line and the server never overwrite each other:**
+  - **`data/auth/people.json`** – id, name, invite token hash, `revoked`, `sessionsValidAfter`, `admin`. Written by
+    the command line (and later the admin page), always read-modify-write with an atomic rename. The server reloads
+    it when its modification time changes.
+  - **`data/auth/sessions.json`** – session hash, person id, created, last seen. Written only by the server, atomic
+    and debounced like the room files.
+  - **Revoking or logging out** sets fields on the person (`revoked`, or `sessionsValidAfter` = now). It does not
+    delete sessions, so the command line never touches the server's file. When the server reloads `people.json`, it
+    closes that person's WebSocket connections with close code 4401. The client then stops reconnecting and shows
+    "Your access has ended – ask your GM".
+- **Command line in the release:** `node server/main.mjs auth <add|list|rotate|revoke|unrevoke|logout|admin>` (D8:
+  only the bundled file is on Uberspace); `npm run auth -- …` in development. `add` and `rotate` print the link once.
+  The first person made admin can later use the `/admin` page (same store, same rules).
+- **Local development:** `AUTH=off` turns the gate off. It is never set in `battlemap.ini`. A missing `people.json`
+  means nobody gets in, never "everyone gets in".
 - **Hardening that comes with it:**
-  - Origin check on every state-changing request and on the WebSocket upgrade;
+  - origin check on every state-changing request and on the WebSocket upgrade;
   - the client address for rate limits is taken from the _last_ `X-Forwarded-For` entry (the one nginx adds), because
     the first one can be set freely by the client;
   - security headers on every answer: CSP `default-src 'self'` with a hash for the inline theme script,
     `frame-ancestors 'none'`, `Referrer-Policy: no-referrer` (room names are in the URL), `nosniff`, and a
-    `Permissions-Policy` that turns off camera, microphone and location;
-  - rate limits on the auth endpoints.
-- **One player, many devices at once** (owner's requirement 2026-12-04). The account id is the player id in every room,
+    `Permissions-Policy` that turns off camera, microphone and location.
+- **Known limits (accepted):**
+  - links can be forwarded, but per-person links show whose link leaked, and `revoke` or `rotate` fixes it;
+  - a stolen cookie works until revoked, because there is no device binding;
+  - home-screen web apps on iOS may keep cookies separate from Safari. This must be tested on an iPhone.
+- **One player, many devices at once** (owner's requirement 2026-12-04). The person id is the player id in every room,
   so a person owns the same tokens on all their devices. Signed in on a laptop and a phone at the same time is
   normal, and works like this:
   - **Per connection, as today:** presence, pings, pointers, live drags and drawing previews belong to the connection
     (awareness client id), so two devices never overwrite each other's. The online list already shows one player on
     two devices once (as GM if either device is).
   - **Name and colour per room live in the room** (`players` map, keyed by player id), not on the device. A device
-    joining a room where the account already has an entry takes name and colour from there and skips the join form.
-    A rename on one device updates the map, and the other devices follow live. Before, each device wrote its own
-    local name, and the last device to join won.
+    joining a room where the person already has an entry takes name and colour from there and skips the join form.
+    A rename on one device updates the map, and the other devices follow live.
   - **Undo stays per device:** the phone's Undo undoes the phone's changes, not the laptop's.
   - **GM status stays per device** (D3/D9): the laptop can be the GM while the phone of the same person stays a
     player view.
-  - **Signing out** ends only that device's session; blocking ends all of them.
-  - **The rooms list belongs to the account:** the server records the rooms an account has joined (on the WebSocket
-    upgrade), so the start page shows them on every device. Removing a room from the list removes it for the account.
-- **Moving over old identities.** A device may have an identity from before accounts (a random id) that owns tokens.
-  The first time a signed-in device opens such a room, the client moves it to the account in one transaction:
-  - tokens' `ownerId` and drawings' `authorId` change from the old id to the account id;
-  - the `players` entry is copied, unless the account already has one in that room;
+  - **The rooms list belongs to the person:** the server records the rooms a person has joined (on the WebSocket
+    upgrade), so the start page shows them on every device.
+- **Moving over old identities.** A device may have an identity from before invites (a random id) that owns tokens.
+  The first time a signed-in device opens such a room, the client moves it to the person in one transaction:
+  - tokens' `ownerId` and drawings' `authorId` change from the old id to the person id;
+  - the `players` entry is copied, unless the person already has one in that room;
   - the transaction is outside the undo history, and a toast says so;
   - the old identity is then removed from the device.
 
-  If one person used two devices as two players before, both move into the same account. Risk: in a browser that
+  If one person used two devices as two players before, both move into the same person. Risk: in a browser that
   someone else used before, the signed-in person takes over that person's tokens. Ownership is only advisory, and the
   GM can reassign owners in the token panel, so that's acceptable.

@@ -17,8 +17,9 @@ Work through these in order:
 
 Alongside: **iPads must work well** (T1.13) – check every new feature with touch on iPad Safari.
 
-6. **Private access & admin (Phase 7, D20):** planned 2026-12-04 – T7.1 → T7.9 in order. Before deploying T7.3,
-   create the admin account and invite the group (T7.9), otherwise everyone is locked out.
+6. **Private access (Phase 7, D20):** planned 2026-12-04, lightweight version: personal invite links and a cookie.
+   Work through T7.1 → T7.8 in order. Before deploying the gate (T7.3), add everyone with the command line and send
+   their links (T7.8), otherwise the group is locked out.
 
 **Later (not off the table):** themed map grounds for scenes without a picture (T6.8), room-wide themes (T6.9), movement paths (T2.4), phone controller view (Phase 3), handouts (T2.6, T4.4), linting (T0.4e), coordinate display modes (T1.8b), Phase 4 polish and extras (incl. the token drawers idea, T4.6).
 
@@ -142,66 +143,66 @@ features get every look for free.
 - [ ] T6.9 _(later, low priority)_ Room-wide theme suggested by the GM (default look for everyone in the room; each
       device can still override).
 
-## Phase 7 – Private access & admin area _(planned 2026-12-04, D20)_
+## Phase 7 – Private access _(planned 2026-12-04, D20)_
 
-Goal: only invited friends can use Battlemap. Signing in is a passkey tap, with no password or email. The admin
-manages invites, requests and users in `/admin`. Reference: the owner's passkey prototype (local zip, not in git).
+Goal: only invited friends get in, with no password and no prompt after opening their personal link once.
 
-- [ ] T7.1 Hardening that doesn't need accounts:
+- [ ] T7.1 Hardening that doesn't need sign-in:
   - security headers on every answer (CSP with a hash for the inline theme script, `frame-ancestors 'none'`,
     `Referrer-Policy: no-referrer`, `nosniff`, `Permissions-Policy`);
   - rate-limit key from the last `X-Forwarded-For` entry (check on Uberspace what nginx sends);
   - Origin check on POST and on the WebSocket upgrade;
   - tests for each.
-- [ ] T7.2 Auth core on the server (port of the prototype's `server/src/auth` onto `node:http`):
-  - JSON store `data/auth.json` (atomic writes) with users (status, role, name), passkeys, sessions and link tokens;
-  - register/login routes with `@simplewebauthn/server`;
-  - session cookie (HttpOnly, Lax, Secure in production), sliding 90 days;
-  - config `RP_ID`, `ORIGINS`, `SECURE_COOKIES` in `config.ts` and `battlemap.ini`;
-  - shared request/response types in `packages/shared`;
-  - unit tests: sessions, single-use link tokens, expired flows.
-- [ ] T7.3 The gate: without an approved session, `/api/*` (except auth), `/uploads/*` and the WebSocket answer
-      401/refuse. Close the WebSocket connections of blocked users. Smoke test, group test and theme screenshots sign
-      in through a test helper that writes a session into `auth.json`. Tests: stranger, pending and blocked are
-      refused; approved gets in.
-- [ ] T7.4 Client auth (port of the prototype's `web/src/app/auth`, using `@simplewebauthn/browser`):
-  - `AuthService` with signals;
-  - guards on the start page, room, `/ui` and `/admin`;
-  - "private" page, "Continue" (sign in), autofill sign-in;
-  - all built from the shared UI components and theme tokens (D18).
-- [ ] T7.5 Invites:
-  - server: `admin-invite` command line command, create/list/withdraw invites;
-  - invite page `/invite/<token>`: greeting, name (preset if given), Continue → passkey → start page;
-  - expired or used link: a friendly message plus "Ask the admin for a new link".
-- [ ] T7.6 Request access:
-  - setting on/off (stored in `auth.json`), "Request access" on the private page (name → passkey);
-  - "Waiting for approval" page that checks itself every 30 s; a declined request leads to the private page;
-  - limits: 20 open requests, 5 per IP per day.
-- [ ] T7.7 Admin area `/admin` with tabs Invites, Pending, Users, Settings:
-  - user actions rename, new device link, admin on/off, block/unblock;
-  - the last admin can't lock themselves out;
-  - phone-friendly layout.
-- [ ] T7.8 Account menu in the top bar and on the start page:
-  - name (rename), "Add another device" (QR code and link), signed-in devices with sign-out, sign out;
-  - the account name is suggested when joining a room.
-- [ ] T7.8b Many devices at once (D20):
-  - the account id is the player id in every room;
+- [ ] T7.2 Auth store and command line:
+  - `data/auth/people.json` (command line, read-modify-write, atomic) and `sessions.json` (server only);
+  - reload `people.json` when it changes;
+  - `auth add|list|rotate|revoke|unrevoke|logout|admin`, both as `npm run auth -- …` and in the release bundle
+    (`node server/main.mjs auth …`);
+  - shared types in `packages/shared`;
+  - unit tests: only hashes are stored, rotate invalidates the old link, logout/revoke invalidate sessions.
+- [ ] T7.3 The gate:
+  - `/join?k=` with rate limit; cookie `bm_session` (HttpOnly, Lax, Secure in production, 1 year, renewed daily);
+  - `personFromCookieHeader` checks every HTTP request and the WebSocket upgrade, default deny;
+  - open without a cookie: `/join`, `/healthz` and the private page's files only;
+  - standalone "private" and "link no longer works" pages (readable, default look);
+  - revoke closes that person's WebSocket connections (code 4401);
+  - `AUTH=off` for development;
+  - smoke test, group test and theme screenshots get in through a test invite;
+  - tests:
+    - without a cookie, the app, API, uploads and WebSocket are refused;
+    - a tampered cookie is refused;
+    - a revoked person is disconnected while others stay;
+    - `/healthz` stays open.
+- [ ] T7.4 Client:
+  - `GET /api/me` ("Playing as Ana" on the start page);
+  - on close code 4401 or an API 401, stop reconnecting and show "Your access has ended – ask your GM" instead of
+    "Reconnecting…";
+  - the person's name is suggested when joining a room.
+- [ ] T7.5 Many devices at once (D20):
+  - the person id is the player id in every room;
   - name and colour come from the room's `players` entry (skip the join form when there is one), and renames follow
     live on all devices;
-  - the server keeps each account's rooms list (recorded on the WebSocket upgrade, `GET`/`DELETE /api/me/rooms`), and
+  - the server keeps each person's rooms list (recorded on the WebSocket upgrade, `GET`/`DELETE /api/me/rooms`), and
     the start page uses it instead of localStorage;
-  - old device identities move into the account (ownerId/authorId, outside undo, with a toast).
+  - old device identities move to the person (ownerId/authorId, outside undo, with a toast).
   - Tests:
-    - group test: the same account on two browsers, both drag their tokens, rename on one updates the other, undo
+    - group test: the same person in two browsers, both drag their tokens, rename on one updates the other, undo
       stays per device;
     - unit test for the move with two old ids.
-- [ ] T7.9 Rollout:
-  - set `RP_ID`/`ORIGINS` in `battlemap.ini` and update `docs/deploy-uberspace.md`;
-  - create the admin account, invite the group, and check on desktop, iPad and iPhone (Safari passkeys) before the
-    next session;
-  - end-to-end test with a virtual authenticator (puppeteer, CDP `WebAuthn`) in CI: invite → sign in → join room.
-- [ ] T7.10 _(later)_ Admin: room list (size, last change, online), delete a room, reset a room's GM password, backups
-      and restore; DBSC once it works beyond Chrome on Windows.
+- [ ] T7.6 "Invites" page `/admin` for admins:
+  - add a person and copy their link;
+  - list with last seen;
+  - new link, end sign-ins, lock out / let in, admin on/off;
+  - the last admin can't lock themselves out;
+  - built from the shared UI components, phone-friendly.
+- [ ] T7.7 Docs: `docs/deploy-uberspace.md` (command line usage, backup of `data/auth/`).
+- [ ] T7.8 Rollout:
+  - add the group with the command line and send each person their link before the gate goes live;
+  - check on desktop, iPad and iPhone (Safari, and a home-screen app if anyone uses one).
+- [ ] T7.9 _(later)_
+  - admin: room list, delete a room, reset a room's GM password, backups and restore;
+  - passkeys as a second way to sign in, and "request access" for strangers (the owner's passkey prototype;
+    the cookie and gate stay).
 
 ## Phase 5 – Reality check
 

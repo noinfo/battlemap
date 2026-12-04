@@ -29,48 +29,37 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 - **Switching rooms:** a "Leave room" button returns to the start page, which lists the rooms joined on this device (with the name used there). Reopening one rejoins as the same player; removing it from the list doesn't delete the room.
 - Ownership is advisory only. Moving someone else's token is allowed but shows an unobtrusive warning, so players can stand in for someone who is away.
 
-## Access: private, by invite (planned, D20)
+## Access: private, by invite link (planned, D20)
 
-Battlemap is for one group of friends. Strangers must not find or open rooms. Signing in has no password and no email:
-a **passkey** (Face ID, fingerprint or the device's screen lock) does it in one tap. On later visits nothing has to be
-done, because the device stays signed in.
+Battlemap is for one group of friends. Strangers must not see or open anything. Getting in needs no password and no
+account: each person gets a **personal invite link**, opens it once, and that browser is let in from then on, without
+any prompt.
 
-- **Approved users** (with a passkey that the admin let in) see today's start page: their rooms on this device, with
-  the name used there. Room links (deep links) open the room right away.
-- **Unknown visitors** see only a short page: "Battlemap is private – by invitation only." No rooms, pictures or
-  room checks are available to them.
-- **Invite (main way in):** in the admin area the admin creates an invite link, optionally with the person's name
-  already filled in, and sends it (chat, BBB). The invited person opens it, checks their name, taps "Continue", and
-  confirms with their device. They are in, with no waiting. An invite works once and expires after 7 days. The
-  admin can withdraw an open invite.
-- **Request access (optional, off by default):** the admin can switch it on in the admin area. Unknown visitors then
-  also see "Request access": they enter a name and create a passkey, then see "Waiting for approval", and the request
-  appears in the admin's "Pending" list. A device with a pending request shows "Waiting for approval" again instead
-  of a new request. Once approved, the page opens the start page by itself. A declined request ends in the "private"
-  page.
-- **Another device** (e.g. phone and computer): on a signed-in device, "Add another device" shows a QR code and a
-  link. Open it on the other device, tap, and it's signed in to the same account. Passkeys synced by iCloud or Google
-  come along without this.
-- **Lost all devices:** the admin creates a "new device" link for that person in the admin area. There are no
-  recovery codes to keep.
+- **Invite link:** the GM creates one per person (e.g. for Ana) and sends it via chat or BBB. Opening it lets this
+  browser in and opens the start page. The link stays valid, so Ana can open the same link on her phone too. If a
+  link leaks, the GM makes a new one for that person; the old one stops working, and devices already in stay in.
+- **Later visits:** nothing to do. The browser stays signed in for a year, and every visit extends that.
+- **Strangers** (no link, no valid sign-in) see only a short page: "Battlemap is private – by invitation only. Ask
+  your GM for your personal link." Nothing else is shown: no app, rooms, pictures or room checks.
+- **Invalid or withdrawn link:** "This link no longer works. Ask your GM for a new one."
+- **Taking access away:** the GM can lock one person out, which ends all their sign-ins and takes them out of open
+  rooms at once ("Your access has ended – ask your GM"). The GM can also end a person's sign-ins only; their link
+  keeps working. Other players are not affected either way.
+- **Name:** each person has a name (set with the invite). It is suggested the first time they join a room.
 - **Several devices at once** (e.g. laptop and phone in the same session) are normal. It is the same player
   everywhere: the same tokens, name and colour in each room, and the same rooms list on the start page. A rename on
   one device shows on the others right away. Undo and the GM login stay per device.
-- **Name:** each account has a name (alias). It is suggested the first time someone joins a room; after that the
-  room remembers it for all of that person's devices.
-- **The GM password per room stays** (D9). Being signed in only gets you through the front door.
+- **The GM password per room stays** (D9). The invite only gets you through the front door.
 
-## Admin area (planned, D20)
+## Managing invites (planned, D20)
 
-At `/admin`, only for accounts with the admin role. The first admin account is created once on the server's command
-line, which prints an invite link with admin rights.
-
-- **Invites:** create (with an optional name), copy the link, see open invites with their expiry, withdraw one.
-- **Pending:** requests with name, device and time; Approve / Decline.
-- **Users:** name, devices, last seen; rename, "New device link", make admin / remove admin, block (signs them out
-  everywhere at once) and unblock. The admin can't block or demote themselves when they are the last admin.
-- **Settings:** "Let visitors request access" on/off.
-- Later: room list (size, last change, who is online), delete a room, reset a room's GM password, backups.
+- **First: on the server's command line** (`auth add <name>`, `list`, `rotate`, `revoke`, `logout`, `admin`). `add`
+  and `rotate` print the person's link once; it is never stored.
+- **Then: an "Invites" page in the app** at `/admin`, for people marked as admin. It does the same: add a person
+  and copy their link, see who has been active when, make a new link, end sign-ins, lock out and let in again. An
+  admin can't lock out the last admin.
+- **Later:** room list (size, last change, who is online), delete a room, reset a room's GM password, backups;
+  passkeys and "request access" (see D20).
 
 ## Maps / scenes
 
