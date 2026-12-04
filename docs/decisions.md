@@ -235,3 +235,69 @@ none`, and any leftover scroll offset is removed right away and whenever the vis
   rotation, focus leaves a field) – but never while someone is typing, because the keyboard moves the page on purpose.
 - The router scrolls every new page to the top.
 - Chrome's device emulation doesn't show the Safari behaviour; the fix needs a check on a real iPhone.
+
+## D20 – Private access: passkey accounts, by invite or approved request (2026-12-04, planned)
+
+Until now the room name was the only key. Suggested names have about 4.7 million combinations, and
+`GET /api/rooms/<room>` answered "exists" without a rate limit, so all rooms could be found in hours. Threat model
+(owner's decision 2026-12-04): **protect against strangers**. Players remain trusted friends, so D1 and D9 stay as they
+are, and GM rights are still enforced in the UI only.
+
+- **Gate the data, not the app.** Without an approved session the server answers 401 for `/api/*` (except
+  `/api/auth/*`) and `/uploads/*`, and refuses the WebSocket upgrade. The Angular app itself stays public (the code is
+  open source anyway) and shows the "private" page. Room names don't need to be secret any more.
+- **Passkeys only** (WebAuthn, discoverable credentials, user verification required), taken from the owner's passkey
+  prototype: one-tap "Continue", autofill sign-in, add-device QR link, Signal API. The server stores no email or
+  password; per user a random id, name, role and status, and per passkey the public key. `RP_ID` =
+  `battlemap.noinfo.de`.
+- **Sessions** are server-side records behind an HttpOnly, `SameSite=Lax`, Secure cookie (only its SHA-256 is
+  stored), 90 days sliding, revocable. Blocking a user deletes their sessions; the WebSocket connections of a blocked
+  user are closed.
+- **Users have a status** `pending | approved | blocked` and a role `player | admin`. Invites are single-use link tokens
+  (purpose `invite`, 7 days, optional preset name and role). An invite creates an _approved_ user. A request creates a
+  _pending_ user. Because the request is an account with a session, the same device can't ask twice; it sees
+  "Waiting". Limits against a flood from many browsers: at most 20 open requests, and 5 requests per IP per day.
+- **First admin:** `node server/main.mjs admin-invite` on the server prints an admin invite link. There's no admin
+  password in the config.
+- **Adapted from the prototype, not copied:**
+  - no Express or cookie-parser; the routes go into the existing plain `node:http` API handler;
+  - storage is one JSON file `data/auth.json`, written atomically like the room files (one process, a small group);
+  - left out: DBSC (Chrome on Windows only, never checked in a real browser; it can come back later) and recovery
+    codes (the admin's "new device link" replaces them);
+  - added: the user status, the invite and request flows, and the admin endpoints.
+- **New dependencies:** `@simplewebauthn/server` and `@simplewebauthn/browser`. They are plain JavaScript, so the
+  esbuild single-file release (D8) stays possible; the release smoke test proves it.
+- **Hardening that comes with it:**
+  - Origin check on every state-changing request and on the WebSocket upgrade;
+  - the client address for rate limits is taken from the _last_ `X-Forwarded-For` entry (the one nginx adds), because
+    the first one can be set freely by the client;
+  - security headers on every answer: CSP `default-src 'self'` with a hash for the inline theme script,
+    `frame-ancestors 'none'`, `Referrer-Policy: no-referrer` (room names are in the URL), `nosniff`, and a
+    `Permissions-Policy` that turns off camera, microphone and location;
+  - rate limits on the auth endpoints.
+- **One player, many devices at once** (owner's requirement 2026-12-04). The account id is the player id in every room,
+  so a person owns the same tokens on all their devices. Signed in on a laptop and a phone at the same time is
+  normal, and works like this:
+  - **Per connection, as today:** presence, pings, pointers, live drags and drawing previews belong to the connection
+    (awareness client id), so two devices never overwrite each other's. The online list already shows one player on
+    two devices once (as GM if either device is).
+  - **Name and colour per room live in the room** (`players` map, keyed by player id), not on the device. A device
+    joining a room where the account already has an entry takes name and colour from there and skips the join form.
+    A rename on one device updates the map, and the other devices follow live. Before, each device wrote its own
+    local name, and the last device to join won.
+  - **Undo stays per device:** the phone's Undo undoes the phone's changes, not the laptop's.
+  - **GM status stays per device** (D3/D9): the laptop can be the GM while the phone of the same person stays a
+    player view.
+  - **Signing out** ends only that device's session; blocking ends all of them.
+  - **The rooms list belongs to the account:** the server records the rooms an account has joined (on the WebSocket
+    upgrade), so the start page shows them on every device. Removing a room from the list removes it for the account.
+- **Moving over old identities.** A device may have an identity from before accounts (a random id) that owns tokens.
+  The first time a signed-in device opens such a room, the client moves it to the account in one transaction:
+  - tokens' `ownerId` and drawings' `authorId` change from the old id to the account id;
+  - the `players` entry is copied, unless the account already has one in that room;
+  - the transaction is outside the undo history, and a toast says so;
+  - the old identity is then removed from the device.
+
+  If one person used two devices as two players before, both move into the same account. Risk: in a browser that
+  someone else used before, the signed-in person takes over that person's tokens. Ownership is only advisory, and the
+  GM can reassign owners in the token panel, so that's acceptable.

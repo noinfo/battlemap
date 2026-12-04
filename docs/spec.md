@@ -29,6 +29,49 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 - **Switching rooms:** a "Leave room" button returns to the start page, which lists the rooms joined on this device (with the name used there). Reopening one rejoins as the same player; removing it from the list doesn't delete the room.
 - Ownership is advisory only. Moving someone else's token is allowed but shows an unobtrusive warning, so players can stand in for someone who is away.
 
+## Access: private, by invite (planned, D20)
+
+Battlemap is for one group of friends. Strangers must not find or open rooms. Signing in has no password and no email:
+a **passkey** (Face ID, fingerprint or the device's screen lock) does it in one tap. On later visits nothing has to be
+done, because the device stays signed in.
+
+- **Approved users** (with a passkey that the admin let in) see today's start page: their rooms on this device, with
+  the name used there. Room links (deep links) open the room right away.
+- **Unknown visitors** see only a short page: "Battlemap is private – by invitation only." No rooms, pictures or
+  room checks are available to them.
+- **Invite (main way in):** in the admin area the admin creates an invite link, optionally with the person's name
+  already filled in, and sends it (chat, BBB). The invited person opens it, checks their name, taps "Continue", and
+  confirms with their device. They are in, with no waiting. An invite works once and expires after 7 days. The
+  admin can withdraw an open invite.
+- **Request access (optional, off by default):** the admin can switch it on in the admin area. Unknown visitors then
+  also see "Request access": they enter a name and create a passkey, then see "Waiting for approval", and the request
+  appears in the admin's "Pending" list. A device with a pending request shows "Waiting for approval" again instead
+  of a new request. Once approved, the page opens the start page by itself. A declined request ends in the "private"
+  page.
+- **Another device** (e.g. phone and computer): on a signed-in device, "Add another device" shows a QR code and a
+  link. Open it on the other device, tap, and it's signed in to the same account. Passkeys synced by iCloud or Google
+  come along without this.
+- **Lost all devices:** the admin creates a "new device" link for that person in the admin area. There are no
+  recovery codes to keep.
+- **Several devices at once** (e.g. laptop and phone in the same session) are normal. It is the same player
+  everywhere: the same tokens, name and colour in each room, and the same rooms list on the start page. A rename on
+  one device shows on the others right away. Undo and the GM login stay per device.
+- **Name:** each account has a name (alias). It is suggested the first time someone joins a room; after that the
+  room remembers it for all of that person's devices.
+- **The GM password per room stays** (D9). Being signed in only gets you through the front door.
+
+## Admin area (planned, D20)
+
+At `/admin`, only for accounts with the admin role. The first admin account is created once on the server's command
+line, which prints an invite link with admin rights.
+
+- **Invites:** create (with an optional name), copy the link, see open invites with their expiry, withdraw one.
+- **Pending:** requests with name, device and time; Approve / Decline.
+- **Users:** name, devices, last seen; rename, "New device link", make admin / remove admin, block (signs them out
+  everywhere at once) and unblock. The admin can't block or demote themselves when they are the last admin.
+- **Settings:** "Let visitors request access" on/off.
+- Later: room list (size, last change, who is online), delete a room, reset a room's GM password, backups.
+
 ## Maps / scenes
 
 - A room holds **multiple maps (scenes)**. Each scene has its own map size, background picture, grid look, tokens and
@@ -141,7 +184,7 @@ Some players aren't very technical and have no time to learn a new tool. Every f
   per device and doesn't affect anyone else. Looks: **Paper light** and **Paper dark**, plus fantasy light, fantasy
   dark, sci-fi light and sci-fi dark.
 - **Default: "Automatic"** – Paper, light or dark like the device's setting, switching along when that changes. A look
-  someone picks is remembered on that device (there are no user accounts) until they pick another one or
+  someone picks is remembered on that device (looks are not stored with the account) until they pick another one or
   "Automatic" again.
 - Chosen under **"Look"**: a card on the start page and a menu in the room's top bar (each look with a small preview and
   "Light"/"Dark"). The look is there right away on the next visit, without flashing the default first.
@@ -175,7 +218,7 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 
 ## Explicitly out of scope (for now)
 
-Rules automation, HP/conditions, character sheets, line of sight / dynamic lighting, audio/video, user accounts, per-player scene browsing.
+Rules automation, HP/conditions, character sheets, line of sight / dynamic lighting, audio/video, passwords or email sign-in, per-player scene browsing.
 
 ## Open questions
 

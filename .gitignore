@@ -12,3 +12,6 @@ dist-bundle/
 theme-screenshots/
 /apps/client/src/app/theme/themes.generated.ts
 *.swp
+
+# Local reference material, never pushed
+*.zip
