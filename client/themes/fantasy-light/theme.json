@@ -1,0 +1,12 @@
+{
+  "name": "Fantasy",
+  "description": "Parchment and dark wood with an oxblood accent – a tavern table.",
+  "scheme": "light",
+  "order": 3,
+  "preview": {
+    "background": "#3b2617",
+    "surface": "#f6eedb",
+    "accent": "#8e2b1e",
+    "text": "#2b1d12"
+  }
+}

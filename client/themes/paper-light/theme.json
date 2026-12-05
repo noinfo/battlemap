@@ -1,0 +1,12 @@
+{
+  "name": "Paper",
+  "description": "Plain and calm, like the battle mat on the table. The default look.",
+  "scheme": "light",
+  "order": 1,
+  "preview": {
+    "background": "#f4f1ea",
+    "surface": "#ffffff",
+    "accent": "#2f6fdb",
+    "text": "#222222"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Fantasy",
+  "description": "Deep plum and gold by candlelight – the tavern after dark.",
+  "scheme": "dark",
+  "order": 4,
+  "preview": {
+    "background": "#130e18",
+    "surface": "#251b2c",
+    "accent": "#e0b04a",
+    "text": "#efe5d3"
+  }
+}

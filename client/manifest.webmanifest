@@ -1,0 +1,14 @@
+{
+  "name": "Battlemap",
+  "short_name": "Battlemap",
+  "description": "Shared battle map for online tabletop RPG sessions",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1b2633",
+  "theme_color": "#24323f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

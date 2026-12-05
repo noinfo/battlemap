@@ -1,0 +1,113 @@
+/*
+ * Sci-fi light – cool console greys with teal, squared labels and cut corners (shapes and font
+ * after the "Starship" mockup, in light colours; docs/mockups). Font: Rajdhani for labels and
+ * headings (SIL Open Font License, fonts/OFL-Rajdhani.txt); text stays in the system font. D18.
+ */
+@font-face {
+  font-family: 'Rajdhani';
+  font-weight: 600;
+  font-display: swap;
+  src: url('fonts/rajdhani-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Rajdhani';
+  font-weight: 700;
+  font-display: swap;
+  src: url('fonts/rajdhani-latin-700-normal.woff2') format('woff2');
+}
+
+:root[data-theme='scifi-light'] {
+  color-scheme: light;
+
+  --app-bg: #e6edf2;
+  --surface: #f7fafc;
+  --surface-alt: #edf3f7;
+  --surface-sunken: #eef3f6;
+  --surface-translucent: rgba(247, 250, 252, 0.95);
+  --divider: #cfdbe3;
+  --border-subtle: #c5d3dc;
+
+  --text: #0f2230;
+  --text-muted: #4a5d6b;
+  --link: #005f78;
+
+  --control-bg: #e8f0f5;
+  --control-text: #0f2230;
+  --control-border: #5e7888;
+  --control-hover-bg: #dbe7ee;
+  --field-bg: #ffffff;
+
+  --accent: #00708b;
+  --on-accent: #ffffff;
+  --focus-ring: #00809e;
+
+  --selected-bg: #d2eff6;
+  --selected-text: #004c5e;
+  --selected-border: #00708b;
+
+  --highlight-bg: #ffeeba;
+  --highlight-text: #573a00;
+  --highlight-border: #9a6b00;
+
+  --success-bg: #d6f3e1;
+  --success-text: #1b5a33;
+
+  --danger: #b3261e;
+  --on-danger: #ffffff;
+
+  --info-bg: #003a4a;
+  --on-info: #ffffff;
+
+  --toast-bg: #0f2230;
+  --on-toast: #e9f4f8;
+  --toast-action: #7fdcf0;
+
+  --shadow: 0 1px 3px rgba(15, 34, 48, 0.18);
+  --shadow-panel: 0 0 10px rgba(15, 34, 48, 0.16);
+  --shadow-dialog: 0 8px 28px rgba(15, 34, 48, 0.3);
+
+  --radius-control: 2px;
+  --radius-card: 3px;
+  --radius-sheet: 4px;
+
+  --font-heading: 'Rajdhani', var(--font-ui);
+  --font-label: 'Rajdhani', var(--font-ui);
+  --label-weight: 600;
+  --label-case: uppercase;
+  --label-spacing: 0.06em;
+  --heading-case: uppercase;
+  --heading-spacing: 0.08em;
+}
+
+/* Cut corners on buttons. Inside joined groups only the outer corners are cut. The focus ring
+   is never cut off: a focused button shows its full outline. */
+:root[data-theme='scifi-light'] .ui-button {
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+:root[data-theme='scifi-light'] .ui-button-group:not(.ui-button-group--spaced) > .ui-button {
+  clip-path: none;
+}
+:root[data-theme='scifi-light']
+  .ui-button-group:not(.ui-button-group--spaced)
+  > .ui-button:first-child {
+  clip-path: polygon(7px 0, 100% 0, 100% 100%, 0 100%, 0 7px);
+}
+:root[data-theme='scifi-light']
+  .ui-button-group:not(.ui-button-group--spaced)
+  > .ui-button:last-child {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+}
+:root[data-theme='scifi-light']
+  .ui-button-group:not(.ui-button-group--spaced)
+  > .ui-button:only-child {
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+}
+:root[data-theme='scifi-light'] .ui-button:focus-visible,
+:root[data-theme='scifi-light'] .ui-button-group > .ui-button:focus-visible {
+  clip-path: none;
+}
+
+/* A thin accent line under the top bar. */
+:root[data-theme='scifi-light'] .ui-toolbar--main {
+  border-bottom: 1px solid var(--accent);
+}
