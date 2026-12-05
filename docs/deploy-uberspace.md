@@ -60,9 +60,10 @@ Opening the link once lets that browser in for a year (renewed on every visit); 
 device. The data is in `~/battlemap-data/auth/` (`people.json`, `sessions.json` – only hashes, no links or cookies).
 Deleting `sessions.json` (with the service stopped) signs everyone out; their links keep working.
 
-**Before the first release with invites goes live** (it locks out everyone without a link): copy the new
-`battlemap.ini` (it sets `PUBLIC_URL`, step 2 above), run `update.sh`, then `auth.sh add` everyone and send them their
-links. Never set `AUTH=off` on the host – it switches the gate off.
+**Before the first release with invites goes live** (it locks out everyone without a link): run `update.sh`, then
+`auth.sh add` everyone right away and send them their links. Copying the new `battlemap.ini` is not needed: its
+`PUBLIC_URL` only sets the address in printed links, and `auth.sh` already uses `https://battlemap.noinfo.de`. Never set
+`AUTH=off` on the host – it switches the gate off.
 
 ## Updating
 
