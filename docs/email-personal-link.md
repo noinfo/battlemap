@@ -1,6 +1,8 @@
 # Email template: personal link (D20)
 
-Send this to each person after `auth add <name>` (see `docs/deploy-uberspace.md`). Replace the parts in [brackets].
+`auth.sh add <name> --email` (or `rotate <name> --email`) prints this email with the name, link and address filled
+in, ready to paste into a mail program. The text lives in `linkEmail` in `apps/server/src/auth-cli.ts`; keep both in
+step. To write it by hand, replace the parts in [brackets].
 
 ---
 
@@ -40,7 +42,6 @@ In these cases, open the link again. Then everything works as before.
 
 **Questions?**
 
-If something does not work, send me a message: [contact].
+If something does not work, reply to this email.
 
-See you at the table,
-[Your name]
+See you at the table!

@@ -58,6 +58,18 @@ test('each person keeps one room list, most recent first, across restarts', () =
   assert.deepEqual(ids(ana.id, new AuthStore(dir)), ['tower'], 'kept after a restart');
 });
 
+test('--email prints the link inside a filled-in email', () => {
+  const { cli, tokenOf } = setup();
+  const output = cli('add', 'Ana', 'Maria', '--email');
+  const token = tokenOf(output);
+  assert.match(output, /^Invited Ana Maria\./, 'the flag is not part of the name');
+  assert.match(output, /Hello Ana Maria,/);
+  assert.equal(output.split(`/join?k=${token}`).length - 1, 2, 'link above and inside the email');
+  assert.match(output, new RegExp(`go to ${URL_BASE} as usual`));
+  assert.doesNotMatch(output, /\[/, 'no placeholders left');
+  assert.match(cli('rotate', 'ana maria', '--email'), /Hello Ana Maria,/);
+});
+
 test('no cookie, an unknown or tampered cookie gets nothing', () => {
   const { dir, cli, tokenOf, cookie } = setup();
   const store = new AuthStore(dir, 0);

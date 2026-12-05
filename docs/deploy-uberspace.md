@@ -59,7 +59,8 @@ Battlemap is private: only people with a personal invite link get in. Manage the
 Opening the link once lets that browser in for a year (renewed on every visit); the same link works on a second
 device. The data is in `~/battlemap-data/auth/` (`people.json`, `sessions.json` – only hashes, no links or cookies).
 Deleting `sessions.json` (with the service stopped) signs everyone out; their links keep working.
-To send a link, use the email template in `docs/email-personal-link.md`.
+Add `--email` to `add` or `rotate` to also print a ready-to-send email with the link
+(`docs/email-personal-link.md`). A link can't be shown again later (only its hash is stored): `rotate` makes a new one.
 
 **Before the first release with invites goes live** (it locks out everyone without a link): run `update.sh`, then
 `auth.sh add` everyone right away and send them their links. Copying the new `battlemap.ini` is not needed: its
