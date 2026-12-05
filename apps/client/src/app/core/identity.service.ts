@@ -19,8 +19,8 @@ const MAX_RECENT_ROOMS = 10;
 
 export interface RecentRoom {
   roomId: string;
-  /** The name you used in that room. */
-  name: string;
+  /** The name you used in that room (unknown for rooms joined only on another device). */
+  name?: string;
 }
 const identityKey = (roomId: string) => `battlemap:identity:${roomId}`;
 
@@ -44,11 +44,21 @@ export class IdentityService {
     return undefined;
   }
 
-  save(roomId: string, name: string, color: string): PlayerIdentity {
+  /**
+   * Remembers who you are in a room. `person` (with the invite gate, D20) makes the person's id the
+   * player id; otherwise the id this device already had in the room, or a new random one.
+   */
+  save(
+    roomId: string,
+    name: string,
+    color: string,
+    person?: { id: string; name: string },
+  ): PlayerIdentity {
     const identity: PlayerIdentity = {
-      id: this.get(roomId)?.id ?? randomId(),
+      id: person?.id ?? this.get(roomId)?.id ?? randomId(),
       name: name.trim(),
       color,
+      ...(person && { personName: person.name }),
     };
     safeSet(identityKey(roomId), JSON.stringify(identity));
     safeSet(LAST_NAME_KEY, identity.name);

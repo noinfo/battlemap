@@ -31,6 +31,7 @@ import * as Y from 'yjs';
 import { CELL } from '../board/grid-layer';
 import { reloadIfAccessEnded } from './api';
 import { randomId } from './ids';
+import { moveIdentity, SYSTEM_ORIGIN } from './identity-move';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
 
@@ -41,6 +42,17 @@ export interface InitiativeRow {
   name: string;
   color: string;
   image?: string;
+}
+
+export interface ConnectionOptions {
+  /** Rejoining: take name and colour from the room's players entry if there is one (D20). */
+  adopt?: boolean;
+  /** An old device identity whose tokens and drawings move to `me` (D20). */
+  moveFrom?: string;
+  /** Name or colour changed on another device of the same person. */
+  onIdentity?: (me: PlayerIdentity) => void;
+  /** After moving an old identity: how many tokens and drawings changed owner. */
+  onMoved?: (count: number) => void;
 }
 
 export interface Peer extends PresenceState {
@@ -176,11 +188,19 @@ export class RoomConnection {
 
   private readonly cleanups: (() => void)[] = [];
 
+  /** Who this device plays as. Name and colour follow the room's players entry (D20). */
+  me: PlayerIdentity;
+  /** True once our entry is in the room: from then on, the entry wins over `me`. */
+  private registered: boolean;
+
   constructor(
     readonly roomId: string,
-    readonly me: PlayerIdentity,
+    me: PlayerIdentity,
     gm: boolean,
+    private options: ConnectionOptions = {},
   ) {
+    this.me = me;
+    this.registered = options.adopt ?? false;
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     this.provider = new WebsocketProvider(
       `${protocol}//${location.host}${YJS_PATH}`,
@@ -196,7 +216,10 @@ export class RoomConnection {
     this.provider.on('sync', (isSynced) => {
       this.synced.set(isSynced);
       // Register (or update) ourselves in the room's player list once we have the room state.
-      if (isSynced) this.registerPlayer();
+      if (isSynced) {
+        this.moveOldIdentity();
+        this.registerPlayer();
+      }
     });
 
     this.observeMap(this.tokensMap, (values) => this.allTokens.set(values));
@@ -208,7 +231,11 @@ export class RoomConnection {
     this.observeMap(this.fogMap, (values) =>
       this.allFog.set(sortFogMarks(values.flatMap((v) => sanitizeFogMark(v) ?? []))),
     );
-    this.observeMap(this.playersMap, (values) => this.players.set(values));
+    this.observeMap(this.playersMap, (values) => {
+      this.players.set(values);
+      // A rename or new colour on another device of the same person shows here too.
+      if (this.registered) this.adopt(this.playersMap.get(this.me.id));
+    });
     this.observeMap(this.scenesMap, (values) => this.storedScenes.set(values));
     const updateSettings = () =>
       this.settings.set({
@@ -293,10 +320,35 @@ export class RoomConnection {
 
   private registerPlayer(): void {
     const known = this.playersMap.get(this.me.id);
-    if (!known || known.name !== this.me.name || known.color !== this.me.color) {
+    // Rejoining: the room's entry wins (it may have been changed on another device).
+    if (known && this.registered) this.adopt(known);
+    const same =
+      known &&
+      known.name === this.me.name &&
+      known.color === this.me.color &&
+      known.personName === this.me.personName;
+    if (!same) {
       // Not part of undo history: use an origin the UndoManager doesn't track.
-      this.doc.transact(() => this.playersMap.set(this.me.id, this.me), 'system');
+      this.doc.transact(() => this.playersMap.set(this.me.id, this.me), SYSTEM_ORIGIN);
     }
+    this.registered = true;
+  }
+
+  /** Takes name and colour from the room's entry (the person's name stays this device's). */
+  private adopt(entry: PlayerIdentity | undefined): void {
+    if (!entry || (entry.name === this.me.name && entry.color === this.me.color)) return;
+    this.me = { ...this.me, name: entry.name, color: entry.color };
+    this.provider.awareness.setLocalStateField('user', this.me);
+    this.options.onIdentity?.(this.me);
+  }
+
+  /** Once per connection: hands an old device identity's tokens and drawings to the person. */
+  private moveOldIdentity(): void {
+    const oldId = this.options.moveFrom;
+    if (!oldId) return;
+    this.options = { ...this.options, moveFrom: undefined };
+    const moved = moveIdentity(this.doc, oldId, this.me);
+    this.options.onMoved?.(moved);
   }
 
   setGm(isGm: boolean): void {

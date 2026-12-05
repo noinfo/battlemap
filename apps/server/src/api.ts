@@ -13,9 +13,10 @@ import {
   type GmStatusResponse,
   type ImageUploadResponse,
   type MeResponse,
+  type MyRoomsResponse,
   type RoomStatusResponse,
 } from '@battlemap/shared';
-import type { Person } from './auth-store.js';
+import type { AuthStore, Person } from './auth-store.js';
 import { AttemptLimiter, GmStore } from './gm-store.js';
 import { clientAddress } from './security.js';
 import { IMAGE_MIME, sniffImageType, UploadStore } from './upload-store.js';
@@ -53,6 +54,8 @@ async function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
 /**
  * HTTP API (behind the invite gate, D20):
  *   GET  /api/me                     → { person } (who this browser belongs to)
+ *   GET  /api/me/rooms               → { rooms } (the rooms this person joined, on any device)
+ *   DELETE /api/me/rooms/<room>      removes a room from that list → 204
  *   GET  /api/rooms/<room>           → { exists } (name check when creating a room)
  *   GET  /api/rooms/<room>/gm        → { hasPassword }
  *   POST /api/rooms/<room>/gm        { action: 'claim' | 'login', password } → { ok: true } | { error }
@@ -62,7 +65,7 @@ async function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
  */
 export function createApiHandler(
   dataDir: string,
-  options: { isRoomLoaded?: (roomId: string) => boolean } = {},
+  options: { isRoomLoaded?: (roomId: string) => boolean; auth?: AuthStore } = {},
 ) {
   const gm = new GmStore(dataDir);
   const uploads = new UploadStore(dataDir);
@@ -174,6 +177,23 @@ export function createApiHandler(
           person: person && { id: person.id, name: person.name, admin: person.admin },
         };
         sendJson(res, 200, body);
+        return true;
+      }
+      if (pathname === `${API_PATH}/me/rooms`) {
+        if (req.method !== 'GET') throw new HttpError(405, 'method-not-allowed');
+        const rooms = person && options.auth ? options.auth.roomsOf(person.id) : [];
+        const body: MyRoomsResponse = { rooms };
+        sendJson(res, 200, body);
+        return true;
+      }
+      if (pathname.startsWith(`${API_PATH}/me/rooms/`)) {
+        const roomId = parts[3];
+        if (parts.length !== 4 || !roomId || !isValidRoomId(roomId)) {
+          throw new HttpError(404, 'not-found');
+        }
+        if (req.method !== 'DELETE') throw new HttpError(405, 'method-not-allowed');
+        if (person) options.auth?.forgetRoom(person.id, roomId);
+        res.writeHead(204, { 'cache-control': 'no-store' }).end();
         return true;
       }
       if (pathname.startsWith(`${API_PATH}/`)) {

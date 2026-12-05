@@ -7,6 +7,7 @@ import path from 'node:path';
  * overwrite each other:
  *   data/auth/people.json    written by the command line (later also the admin page), read here
  *   data/auth/sessions.json  written only by the server
+ *   data/auth/rooms.json     written only by the server: the rooms each person joined
  * Only SHA-256 hashes of invite tokens and session ids are stored, never the values themselves.
  */
 export interface Person {
@@ -28,6 +29,14 @@ export interface Session {
   lastSeenAt: number;
 }
 
+export interface RoomVisit {
+  roomId: string;
+  lastVisitAt: number;
+}
+
+/** Longest room list kept per person (oldest visits drop off). */
+export const MAX_ROOMS_PER_PERSON = 50;
+
 export const SESSION_COOKIE = 'bm_session';
 export const SESSION_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
 const RENEW_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -40,6 +49,7 @@ export const authDir = (dataDir: string): string => path.join(dataDir, 'auth');
 export const peopleFile = (dataDir: string): string => path.join(authDir(dataDir), 'people.json');
 export const sessionsFile = (dataDir: string): string =>
   path.join(authDir(dataDir), 'sessions.json');
+export const roomsFile = (dataDir: string): string => path.join(authDir(dataDir), 'rooms.json');
 
 /** Atomic JSON write (temp file + rename), like the room files. */
 export function writeJsonAtomic(file: string, value: unknown): void {
@@ -72,6 +82,19 @@ export function readSessions(dataDir: string): Session[] {
   }
 }
 
+/** Reads rooms.json: person id → rooms, most recent first. */
+export function readRooms(dataDir: string): Record<string, RoomVisit[]> {
+  try {
+    const data = JSON.parse(fs.readFileSync(roomsFile(dataDir), 'utf8')) as {
+      rooms?: Record<string, RoomVisit[]>;
+    };
+    return data.rooms && typeof data.rooms === 'object' ? data.rooms : {};
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    throw err;
+  }
+}
+
 /** Reads the session id from a Cookie header. */
 export function sessionIdFromCookie(header: string | undefined): string | undefined {
   for (const part of (header ?? '').split(';')) {
@@ -92,6 +115,7 @@ export class AuthStore {
   private people: Person[] = [];
   private peopleStamp = '';
   private readonly sessions = new Map<string, Session>();
+  private readonly rooms = new Map<string, RoomVisit[]>();
   private saveTimer: NodeJS.Timeout | undefined;
 
   constructor(
@@ -99,6 +123,9 @@ export class AuthStore {
     private readonly saveDelayMs = 1000,
   ) {
     for (const session of readSessions(dataDir)) this.sessions.set(session.hash, session);
+    for (const [personId, visits] of Object.entries(readRooms(dataDir))) {
+      if (Array.isArray(visits)) this.rooms.set(personId, visits);
+    }
     this.refresh();
   }
 
@@ -177,6 +204,30 @@ export class AuthStore {
     return this.isValid(this.sessions.get(hash)) !== undefined;
   }
 
+  /** Remembers that a person opened a room (moves it to the top of their list). */
+  recordVisit(personId: string, roomId: string): void {
+    const others = this.roomsOf(personId).filter((v) => v.roomId !== roomId);
+    const visits = [{ roomId, lastVisitAt: Date.now() }, ...others];
+    this.rooms.set(personId, visits.slice(0, MAX_ROOMS_PER_PERSON));
+    this.scheduleSave();
+  }
+
+  /** The rooms a person joined, most recent first. */
+  roomsOf(personId: string): RoomVisit[] {
+    return this.rooms.get(personId) ?? [];
+  }
+
+  /** Removes a room from a person's list only; the room itself stays. */
+  forgetRoom(personId: string, roomId: string): void {
+    const visits = this.roomsOf(personId);
+    if (!visits.some((v) => v.roomId === roomId)) return;
+    this.rooms.set(
+      personId,
+      visits.filter((v) => v.roomId !== roomId),
+    );
+    this.scheduleSave();
+  }
+
   private scheduleSave(): void {
     if (this.saveTimer) return;
     this.saveTimer = setTimeout(() => {
@@ -186,7 +237,7 @@ export class AuthStore {
     this.saveTimer.unref();
   }
 
-  /** Writes sessions.json now, dropping sessions that can never count again. */
+  /** Writes sessions.json and rooms.json now, dropping sessions that can never count again. */
   save(): void {
     clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
@@ -195,9 +246,10 @@ export class AuthStore {
     }
     try {
       writeJsonAtomic(sessionsFile(this.dataDir), { sessions: [...this.sessions.values()] });
+      writeJsonAtomic(roomsFile(this.dataDir), { rooms: Object.fromEntries(this.rooms) });
     } catch (err) {
-      // Sessions stay in memory and are written with the next change.
-      console.error('[auth] sessions.json could not be saved', err);
+      // Both stay in memory and are written with the next change.
+      console.error('[auth] sessions.json or rooms.json could not be saved', err);
     }
   }
 }

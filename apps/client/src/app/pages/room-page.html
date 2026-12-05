@@ -29,9 +29,19 @@
         @for (player of conn.onlinePlayers(); track player.user.id) {
           <li
             [style.--player-color]="player.user.color"
-            [title]="player.user.name + (player.isGm ? ' (GM)' : '') + ' is online'"
+            [title]="
+              player.user.name +
+              (player.user.personName && player.user.personName !== player.user.name
+                ? ' (' + player.user.personName + ')'
+                : '') +
+              (player.isGm ? ' (GM)' : '') +
+              ' is online'
+            "
           >
             {{ player.user.name }}
+            @if (player.user.personName && player.user.personName !== player.user.name) {
+              ({{ player.user.personName }})
+            }
             @if (player.isGm) {
               <app-badge tone="highlight" title="Game master"
                 ><app-icon name="crown" /> GM</app-badge
@@ -594,7 +604,7 @@
       />
     }
   </div>
-} @else {
+} @else if (ready()) {
   <main class="center">
     <app-card class="join">
       <form (submit)="$event.preventDefault(); join()">

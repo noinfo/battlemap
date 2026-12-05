@@ -333,3 +333,14 @@ same personal link again.
   - `npm run dev:server` runs with `AUTH=off`, and so does the theme screenshot script.
   - The smoke test covers the gate against the release bundle: strangers refused everywhere, a bad link, a made-up
     cookie, another site's WebSocket, and revoke disconnecting only that person.
+- **As built (2026-12-05, T7.5):**
+  - With the gate, the player id in every room is the person id. The `players` entry also stores `personName` (the
+    name from `auth add`), so a character name shows as "Thorin (Ana)".
+  - Rejoining (the room is in this browser's storage or in the person's server list) skips the join form. The
+    room's `players` entry then wins for name and colour, and later changes to it follow live on every device.
+    The join form's values win only when someone fills it in.
+  - The rooms list is `data/auth/rooms.json` (server only, saved with `sessions.json`, at most 50 rooms per
+    person). A room is recorded on the WebSocket upgrade: the client connects only after joining, so opening a
+    room link alone records nothing. The start page shows the person's rooms first, then rooms only this device
+    knows (joined before T7.5). Removing a room removes it on all devices.
+  - Moving old identities: `moveIdentity` (client) runs once per connection after the first sync.

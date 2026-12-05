@@ -27,7 +27,7 @@ import { DEFAULT_ZOOM, formatZoom, MAX_ZOOM, MIN_ZOOM } from '../board/zoom';
 import { ApiService, reloadIfAccessEnded } from '../core/api';
 import { IdentityService, PLAYER_COLORS } from '../core/identity.service';
 import { lockPageScroll } from '../core/page-lock';
-import { RoomConnection } from '../core/room-connection';
+import { type ConnectionOptions, RoomConnection } from '../core/room-connection';
 import { GmDialog } from '../room/gm-dialog';
 import { InitiativePanel } from '../room/initiative-panel';
 import { MapSetupPanel } from '../room/map-setup-panel';
@@ -271,12 +271,21 @@ export class RoomPage implements OnDestroy {
   readonly toast = signal<Toast | undefined>(undefined);
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
+  /**
+   * The invited person this browser belongs to (D20): undefined while asking the server, null
+   * without the invite gate (or offline).
+   */
+  private readonly person = signal<{ id: string; name: string } | null | undefined>(undefined);
+  /** False while finding out whether to rejoin, so the join form doesn't flash up. */
+  readonly ready = signal(false);
+
   constructor() {
     // Suggest the invited person's name for joining, unless it was already changed (D20).
     const suggested = this.name();
     void reloadIfAccessEnded().then((me) => {
       const person = me === 'unknown' ? null : me.person;
       if (person && this.name() === suggested) this.name.set(person.name);
+      this.person.set(person && { id: person.id, name: person.name });
     });
 
     // While the room is shown the page never scrolls – otherwise iOS Safari mixes up where
@@ -311,19 +320,38 @@ export class RoomPage implements OnDestroy {
       }
     });
 
-    // Rejoin automatically if this browser has been in the room before (D3).
+    // Rejoin automatically if this browser, or this person on any device, has been here (D3, D20).
     effect(() => {
       const roomId = this.roomId();
-      if (!isValidRoomId(roomId)) return;
-      const known = this.identities.get(roomId);
-      if (known) untracked(() => this.connect(roomId, known));
+      const person = this.person();
+      if (!isValidRoomId(roomId) || person === undefined) return;
+      untracked(() => void this.rejoin(roomId, person));
     });
+  }
+
+  private async rejoin(roomId: string, person: { id: string; name: string } | null): Promise<void> {
+    const known = this.identities.get(roomId);
+    if (!person) {
+      if (known) this.connect(roomId, known, { adopt: true });
+    } else if (known || (await this.api.myRooms())?.some((r) => r.roomId === roomId)) {
+      // Name and colour come from the room's entry once connected; these are only a start.
+      const identity = this.identities.save(
+        roomId,
+        known?.name ?? person.name,
+        known?.color ?? this.color(),
+        person,
+      );
+      const moveFrom = known && known.id !== person.id ? known.id : undefined;
+      this.connect(roomId, identity, { adopt: true, moveFrom });
+    }
+    this.ready.set(true);
   }
 
   join(): void {
     const name = this.name().trim();
     if (!name) return;
-    const identity = this.identities.save(this.roomId(), name, this.color());
+    const person = this.person() ?? undefined;
+    const identity = this.identities.save(this.roomId(), name, this.color(), person);
     this.connect(this.roomId(), identity);
   }
 
@@ -528,10 +556,27 @@ export class RoomPage implements OnDestroy {
     }
   }
 
-  private connect(roomId: string, identity: PlayerIdentity): void {
+  private connect(
+    roomId: string,
+    identity: PlayerIdentity,
+    options: Pick<ConnectionOptions, 'adopt' | 'moveFrom'> = {},
+  ): void {
     this.identities.touchRoom(roomId);
     this.connection()?.destroy();
-    this.connection.set(new RoomConnection(roomId, identity, this.api.isRememberedGm(roomId)));
+    const person = this.person() ?? undefined;
+    this.connection.set(
+      new RoomConnection(roomId, identity, this.api.isRememberedGm(roomId), {
+        ...options,
+        onIdentity: (me) => this.identities.save(roomId, me.name, me.color, person),
+        onMoved: (count) => {
+          if (count > 0 && person) {
+            this.showToast({
+              message: `Your tokens and drawings from this device now belong to ${person.name} on all devices.`,
+            });
+          }
+        },
+      }),
+    );
   }
 
   ngOnDestroy(): void {

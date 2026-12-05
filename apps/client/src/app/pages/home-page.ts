@@ -10,7 +10,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { normalizeRoomName, randomRoomName, roomNameProblem } from '@battlemap/shared';
 import { ApiService, reloadIfAccessEnded } from '../core/api';
-import { IdentityService } from '../core/identity.service';
+import { IdentityService, type RecentRoom } from '../core/identity.service';
 import { ThemePicker } from '../theme/theme-picker';
 import { UI } from '../ui';
 
@@ -35,13 +35,21 @@ const CHECK_DELAY_MS = 300;
       @if (recentRooms().length > 0) {
         <app-card>
           <h2>Your rooms</h2>
-          <p class="hint">Rooms you joined on this device. You come back as the same player.</p>
+          <p class="hint">
+            @if (personName()) {
+              Rooms you joined, on any of your devices. You come back as the same player.
+            } @else {
+              Rooms you joined on this device. You come back as the same player.
+            }
+          </p>
           <ul class="recent">
             @for (room of recentRooms(); track room.roomId) {
               <li>
                 <a class="open" [routerLink]="['/r', room.roomId]" [title]="'Open ' + room.roomId">
                   <strong>{{ room.roomId }}</strong>
-                  <span class="as">as {{ room.name }}</span>
+                  @if (room.name) {
+                    <span class="as">as {{ room.name }}</span>
+                  }
                 </a>
                 <button
                   type="button"
@@ -51,7 +59,11 @@ const CHECK_DELAY_MS = 300;
                   class="remove"
                   (click)="removeRoom(room.roomId)"
                   [attr.aria-label]="'Remove ' + room.roomId + ' from this list'"
-                  title="Remove from this list. The room itself is not deleted, and its link still works."
+                  [title]="
+                    'Remove from this list' +
+                    (personName() ? ' on all your devices' : '') +
+                    '. The room itself is not deleted, and its link still works.'
+                  "
                 >
                   ✕
                 </button>
@@ -304,9 +316,23 @@ export class HomePage implements OnDestroy {
   readonly personName = signal('');
 
   constructor() {
-    void reloadIfAccessEnded().then((me) => {
-      if (me !== 'unknown' && me.person) this.personName.set(me.person.name);
+    void reloadIfAccessEnded().then(async (me) => {
+      if (me === 'unknown' || !me.person) return;
+      this.personName.set(me.person.name);
+      this.myRooms = (await this.api.myRooms())?.map((r) => r.roomId) ?? [];
+      this.recentRooms.set(this.allRooms());
     });
+  }
+
+  /** The person's rooms from the server (D20), empty without the invite gate. */
+  private myRooms: string[] = [];
+
+  /** The person's rooms first (most recent first), then rooms only this device knows. */
+  private allRooms(): RecentRoom[] {
+    const local = this.identities.recentRooms();
+    const nameOf = (roomId: string) => local.find((r) => r.roomId === roomId)?.name;
+    const mine = this.myRooms.map((roomId) => ({ roomId, name: nameOf(roomId) }));
+    return [...mine, ...local.filter((r) => !this.myRooms.includes(r.roomId))];
   }
 
   /* ---------- Create a room ---------- */
@@ -331,7 +357,9 @@ export class HomePage implements OnDestroy {
 
   removeRoom(roomId: string): void {
     this.identities.removeRecentRoom(roomId);
-    this.recentRooms.set(this.identities.recentRooms());
+    if (this.myRooms.includes(roomId)) void this.api.forgetMyRoom(roomId);
+    this.myRooms = this.myRooms.filter((id) => id !== roomId);
+    this.recentRooms.set(this.allRooms());
   }
 
   startCreate(): void {

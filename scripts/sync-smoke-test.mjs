@@ -114,6 +114,25 @@ async function gateTests() {
   console.log('  ✓ security headers sent');
 }
 
+/** The rooms a person opened are listed for all their devices, and can be removed (D20). */
+async function roomListTest() {
+  const roomsOf = async () =>
+    (await (await fetch(`${BASE}/api/me/rooms`, { headers: { cookie } })).json()).rooms.map(
+      (r) => r.roomId,
+    );
+  if (!(await roomsOf()).includes('test-room'))
+    throw new Error('opened room not in the person’s list');
+  console.log('  ✓ opened room is in the person’s room list');
+  const del = await fetch(`${BASE}/api/me/rooms/test-room`, {
+    method: 'DELETE',
+    headers: { cookie, origin: BASE },
+  });
+  if (del.status !== 204 || (await roomsOf()).includes('test-room')) {
+    throw new Error(`room not removed from the list: ${del.status}`);
+  }
+  console.log('  ✓ room removed from the list');
+}
+
 /** A revoked person is thrown out of open rooms; others stay. */
 async function revokeTest() {
   const bo = await inviteAndJoin(serverEntry, dataDir, BASE, 'Bo');
@@ -129,6 +148,7 @@ async function revokeTest() {
   if (!stays.provider.wsconnected) throw new Error('others were disconnected too');
   console.log('  ✓ others stay connected');
   stays.provider.destroy();
+  await roomListTest();
   const after = await fetch(`${BASE}/join?k=${bo.token}`, { redirect: 'manual' });
   if (after.status !== 404) throw new Error('revoked link still works');
   console.log('  ✓ revoked link refused');

@@ -9,6 +9,7 @@ import {
   type GmStatusResponse,
   type ImageUploadResponse,
   type MeResponse,
+  type MyRoomsResponse,
   type RoomStatusResponse,
 } from '@battlemap/shared';
 
@@ -49,6 +50,21 @@ export class ApiService {
     const res = await fetch(`${API_PATH}/rooms/${roomId}`, { signal });
     if (!res.ok) throw new Error(`Room check failed: ${res.status}`);
     return ((await res.json()) as RoomStatusResponse).exists;
+  }
+
+  /** The rooms this person joined on any device (D20); undefined if the server can't be asked. */
+  async myRooms(): Promise<MyRoomsResponse['rooms'] | undefined> {
+    try {
+      const res = await fetch(`${API_PATH}/me/rooms`);
+      return res.ok ? ((await res.json()) as MyRoomsResponse).rooms : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Removes a room from this person's list on all devices (the room itself stays). */
+  async forgetMyRoom(roomId: string): Promise<void> {
+    await fetch(`${API_PATH}/me/rooms/${roomId}`, { method: 'DELETE' }).catch(() => undefined);
   }
 
   async gmStatus(roomId: string): Promise<GmStatusResponse> {

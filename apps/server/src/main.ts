@@ -47,7 +47,10 @@ function startServer(): void {
     secureCookies: config.secureCookies,
   });
   const serveStatic = createStaticHandler(config.clientDir);
-  const handleApi = createApiHandler(config.dataDir, { isRoomLoaded: (id) => rooms.has(id) });
+  const handleApi = createApiHandler(config.dataDir, {
+    isRoomLoaded: (id) => rooms.has(id),
+    auth,
+  });
   const securityHeaders = createSecurityHeaders(inlineScriptHashes(readIndexHtml()));
 
   const server = http.createServer((req, res) => {
@@ -83,7 +86,11 @@ function startServer(): void {
     if (access === undefined) return rejectUpgrade(socket, '401 Unauthorized');
     wss.handleUpgrade(req, socket, head, (conn) => {
       alive.set(conn, true);
-      if (access) sessionOf.set(conn, access.sessionHash);
+      if (access) {
+        sessionOf.set(conn, access.sessionHash);
+        // The client connects only after joining, so this is the person's room list (D20).
+        auth.recordVisit(access.person.id, roomId);
+      }
       conn.on('pong', () => alive.set(conn, true));
       try {
         rooms.get(roomId).addConnection(conn);

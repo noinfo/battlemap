@@ -26,7 +26,7 @@ Some players aren't very technical and have no time to learn a new tool. Every f
 - **GM**: identified by a separate **GM password** (the first GM in a room sets it; see D9). Can do everything, including managing maps/scenes, uploading backgrounds, aligning the grid, editing the fog, adding enemies, and managing handouts.
 - **Player**: joins by link with a name and owns one or more tokens (character, familiar, summons…).
 - **Creating a room:** "Create a room" suggests a fantasy name that is easy to spell aloud (e.g. `brave-owlbear-4821`); the GM can keep it, roll another, or type their own (spaces become dashes, umlauts are spelled out). The start page checks while typing whether the name is still free.
-- **Switching rooms:** a "Leave room" button returns to the start page, which lists the rooms joined on this device (with the name used there). Reopening one rejoins as the same player; removing it from the list doesn't delete the room.
+- **Switching rooms:** a "Leave room" button returns to the start page, which lists the rooms joined (with the invite gate: on any of the person's devices; otherwise on this device), with the name used there when this device knows it. Reopening one rejoins as the same player; removing it from the list doesn't delete the room.
 - Ownership is advisory only. Moving someone else's token is allowed but shows an unobtrusive warning, so players can stand in for someone who is away.
 
 ## Access: private, by invite link (planned, D20)
@@ -45,7 +45,8 @@ any prompt.
 - **Taking access away:** the GM can lock one person out, which ends all their sign-ins and takes them out of open
   rooms at once ("Your access has ended – ask your GM"). The GM can also end a person's sign-ins only; their link
   keeps working. Other players are not affected either way.
-- **Name:** each person has a name (set with the invite). It is suggested the first time they join a room.
+- **Name:** each person has a name (set with the invite). It is suggested the first time they join a room. In a room
+  they may use another name (e.g. a character); the person's name is shown next to it ("Thorin (Ana)").
 - **Several devices at once** (e.g. laptop and phone in the same session) are normal. It is the same player
   everywhere: the same tokens, name and colour in each room, and the same rooms list on the start page. A rename on
   one device shows on the others right away. Undo and the GM login stay per device.

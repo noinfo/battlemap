@@ -38,6 +38,26 @@ test('an invite link opens a session; only hashes are stored', () => {
   assert.equal(new AuthStore(dir).resolve(cookie(joined.sessionId))?.person.name, 'Ana');
 });
 
+test('each person keeps one room list, most recent first, across restarts', () => {
+  const { dir, cli, tokenOf } = setup();
+  const store = new AuthStore(dir, 0);
+  const ana = store.join(tokenOf(cli('add', 'Ana')))!.person;
+  const bo = store.join(tokenOf(cli('add', 'Bo')))!.person;
+
+  store.recordVisit(ana.id, 'cave');
+  store.recordVisit(ana.id, 'tower');
+  store.recordVisit(ana.id, 'cave'); // again: moves to the top, no duplicate
+  store.recordVisit(bo.id, 'tower');
+  const ids = (personId: string, s = store) => s.roomsOf(personId).map((v) => v.roomId);
+  assert.deepEqual(ids(ana.id), ['cave', 'tower']);
+  assert.deepEqual(ids(bo.id), ['tower'], 'lists are per person');
+
+  store.forgetRoom(ana.id, 'cave');
+  assert.deepEqual(ids(ana.id), ['tower']);
+  store.save();
+  assert.deepEqual(ids(ana.id, new AuthStore(dir)), ['tower'], 'kept after a restart');
+});
+
 test('no cookie, an unknown or tampered cookie gets nothing', () => {
   const { dir, cli, tokenOf, cookie } = setup();
   const store = new AuthStore(dir, 0);

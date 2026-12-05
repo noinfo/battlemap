@@ -56,11 +56,17 @@ export function clampGridSize(size: Partial<GridSize> | undefined): GridSize {
 }
 
 export interface PlayerIdentity {
-  /** Stable id, stored in the browser so a reconnect/rejoin keeps ownership. */
+  /**
+   * Stable id. With the invite gate it is the person's id (the same on all their devices, D20);
+   * without it a random id stored in the browser, so a reconnect/rejoin keeps ownership.
+   */
   id: string;
+  /** The name used in this room (may be a character name). */
   name: string;
   /** CSS colour, e.g. "#e4572e". */
   color: string;
+  /** The invited person's name (from `auth add`), so everyone knows who plays whom (D20). */
+  personName?: string;
 }
 
 export const TOKEN_SIZES = [1, 2, 3, 4] as const;
@@ -185,6 +191,14 @@ export const ACCESS_ENDED_CLOSE_CODE = 4401;
 export interface MeResponse {
   /** null when the server runs without the invite gate (local development). */
   person: { id: string; name: string; admin: boolean } | null;
+}
+
+/**
+ * GET /api/me/rooms: the rooms this person joined, on any device, most recent first (D20).
+ * DELETE /api/me/rooms/<room> removes one from the list (the room itself stays).
+ */
+export interface MyRoomsResponse {
+  rooms: { roomId: string; lastVisitAt: number }[];
 }
 
 export const GM_PASSWORD_MIN_LENGTH = 4;
