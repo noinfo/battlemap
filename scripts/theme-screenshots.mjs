@@ -56,7 +56,8 @@ const PLAYER = { id: 'p-kira', name: 'Kira', color: '#1e63c4' };
 async function startServer() {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'battlemap-shots-'));
   const server = spawn(process.execPath, [path.join(repoRoot, 'apps/server/dist/main.js')], {
-    env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir },
+    // AUTH=off: this script reviews the looks, the invite gate is tested in sync-smoke-test.
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, AUTH: 'off' },
     stdio: 'ignore',
   });
   for (let i = 0; i < 50; i++) {

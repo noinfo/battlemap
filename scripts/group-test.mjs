@@ -16,7 +16,8 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const require = createRequire(path.join(repoRoot, 'apps/client/package.json'));
 const Y = require('yjs');
 const { WebsocketProvider } = require('y-websocket');
-const WebSocket = require('ws');
+const RawWebSocket = require('ws');
+import { inviteAndJoin, webSocketWithCookie } from './test-invite.mjs';
 
 const PORT = 3912;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -26,8 +27,13 @@ const ROUNDS = 40;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'battlemap-group-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rand = (n) => Math.floor(Math.random() * n);
+const serverEntry = path.resolve(
+  process.env.SERVER_ENTRY ?? path.join(repoRoot, 'apps/server/dist/main.js'),
+);
 let server;
 let failures = 0;
+// Everyone gets past the invite gate (D20) with the same test invite.
+let WebSocket = RawWebSocket;
 
 function check(ok, label) {
   console.log(`  ${ok ? '✓' : '✗'} ${label}`);
@@ -35,20 +41,16 @@ function check(ok, label) {
 }
 
 function startServer() {
-  server = spawn(
-    'node',
-    [path.resolve(process.env.SERVER_ENTRY ?? path.join(repoRoot, 'apps/server/dist/main.js'))],
-    {
-      env: {
-        ...process.env,
-        PORT: String(PORT),
-        HOST: '127.0.0.1',
-        DATA_DIR: dataDir,
-        SAVE_DEBOUNCE_MS: '100',
-      },
-      stdio: ['ignore', 'pipe', 'inherit'],
+  server = spawn('node', [serverEntry], {
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      HOST: '127.0.0.1',
+      DATA_DIR: dataDir,
+      SAVE_DEBOUNCE_MS: '100',
     },
-  );
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
   return new Promise((resolve) =>
     server.stdout.on('data', (d) => d.toString().includes('listening') && resolve()),
   );
@@ -286,6 +288,11 @@ async function groupTest() {
 
 try {
   await startServer();
+  const { cookie } = await inviteAndJoin(serverEntry, dataDir, BASE, 'Tester');
+  WebSocket = webSocketWithCookie(RawWebSocket, cookie);
+  const rawFetch = globalThis.fetch;
+  globalThis.fetch = (url, init = {}) =>
+    rawFetch(url, { ...init, headers: { ...init.headers, cookie } });
   await apiTests();
   await groupTest();
   console.log(failures === 0 ? 'All group tests passed.' : `${failures} check(s) failed.`);

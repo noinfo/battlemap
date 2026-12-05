@@ -28,4 +28,11 @@ export const config = {
   saveMaxWaitMs: intFromEnv('SAVE_MAX_WAIT_MS', 5000),
   /** Ping interval; also keeps connections alive through proxies with idle timeouts. */
   pingIntervalMs: intFromEnv('PING_INTERVAL_MS', 25000),
+  /** Invite gate (D20). AUTH=off only for local development; never set it on the server. */
+  authEnabled: process.env['AUTH'] !== 'off',
+  /** Secure flag on the session cookie: on in production (HTTPS), off for http://localhost. */
+  secureCookies:
+    (process.env['SECURE_COOKIES'] ?? String(process.env['NODE_ENV'] === 'production')) === 'true',
+  /** Base of the invite links the command line prints. */
+  publicUrl: process.env['PUBLIC_URL'] ?? `http://localhost:${intFromEnv('PORT', 3000)}`,
 } as const;

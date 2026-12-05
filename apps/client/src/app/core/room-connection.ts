@@ -29,6 +29,7 @@ import {
 import { WebsocketProvider } from 'y-websocket';
 import * as Y from 'yjs';
 import { CELL } from '../board/grid-layer';
+import { reloadIfAccessEnded } from './api';
 import { randomId } from './ids';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected';
@@ -189,6 +190,9 @@ export class RoomConnection {
     );
 
     this.provider.on('status', ({ status }) => this.status.set(status));
+    // A closed or refused connection may mean the person's access ended (D20): then show the
+    // server's "private" page instead of "Reconnecting…" forever.
+    this.provider.on('connection-close', () => void reloadIfAccessEnded());
     this.provider.on('sync', (isSynced) => {
       this.synced.set(isSynced);
       // Register (or update) ourselves in the room's player list once we have the room state.

@@ -176,6 +176,16 @@ export function isValidRoomId(id: string): boolean {
 
 export const API_PATH = '/api';
 export const UPLOADS_PATH = '/uploads';
+/** Personal invite links: `/join?k=<token>` (D20). */
+export const JOIN_PATH = '/join';
+/** WebSocket close code when someone's access has ended (revoked or signed out by the GM). */
+export const ACCESS_ENDED_CLOSE_CODE = 4401;
+
+/** GET /api/me: the invited person this browser belongs to (D20). */
+export interface MeResponse {
+  /** null when the server runs without the invite gate (local development). */
+  person: { id: string; name: string; admin: boolean } | null;
+}
 
 export const GM_PASSWORD_MIN_LENGTH = 4;
 

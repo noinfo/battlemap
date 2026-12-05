@@ -8,12 +8,38 @@ import {
   type GmRequest,
   type GmStatusResponse,
   type ImageUploadResponse,
+  type MeResponse,
   type RoomStatusResponse,
 } from '@battlemap/shared';
 
 export type GmResult = { ok: true } | { ok: false; error: GmErrorCode | 'network' };
 
 const GM_FLAG_KEY = (roomId: string) => `battlemap:gm:${roomId}`;
+
+/**
+ * Asks the server who this browser belongs to (D20). 'no-access' when the invite gate turns it
+ * away (access ended), 'unknown' when the server can't be asked (offline).
+ */
+export async function fetchMe(): Promise<MeResponse | 'no-access' | 'unknown'> {
+  try {
+    const res = await fetch(`${API_PATH}/me`);
+    if (res.status === 401) return 'no-access';
+    return res.ok ? ((await res.json()) as MeResponse) : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+/**
+ * When the server says this browser has no access any more (the GM locked it out or signed it
+ * out), reload: the server then shows its "private" page instead of the app.
+ */
+export async function reloadIfAccessEnded(): Promise<MeResponse | 'unknown'> {
+  const me = await fetchMe();
+  if (me !== 'no-access') return me;
+  location.reload();
+  return 'unknown';
+}
 
 /** Talks to the server's small HTTP API (GM password, image uploads). */
 @Injectable({ providedIn: 'root' })

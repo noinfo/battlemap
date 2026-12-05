@@ -1,0 +1,203 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/**
+ * Invited people and their sessions (D20). Two files, so the command line and the server never
+ * overwrite each other:
+ *   data/auth/people.json    written by the command line (later also the admin page), read here
+ *   data/auth/sessions.json  written only by the server
+ * Only SHA-256 hashes of invite tokens and session ids are stored, never the values themselves.
+ */
+export interface Person {
+  id: string;
+  name: string;
+  inviteHash: string;
+  revoked: boolean;
+  /** Sessions created before this time (ms) no longer count ("logout" and "revoke"). */
+  sessionsValidAfter: number;
+  admin: boolean;
+  createdAt: number;
+}
+
+export interface Session {
+  hash: string;
+  personId: string;
+  createdAt: number;
+  /** Updated at most once a day, together with the cookie renewal. */
+  lastSeenAt: number;
+}
+
+export const SESSION_COOKIE = 'bm_session';
+export const SESSION_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
+const RENEW_AFTER_MS = 24 * 60 * 60 * 1000;
+
+export const newToken = (): string => crypto.randomBytes(32).toString('base64url');
+export const sha256 = (value: string): string =>
+  crypto.createHash('sha256').update(value).digest('hex');
+
+export const authDir = (dataDir: string): string => path.join(dataDir, 'auth');
+export const peopleFile = (dataDir: string): string => path.join(authDir(dataDir), 'people.json');
+export const sessionsFile = (dataDir: string): string =>
+  path.join(authDir(dataDir), 'sessions.json');
+
+/** Atomic JSON write (temp file + rename), like the room files. */
+export function writeJsonAtomic(file: string, value: unknown): void {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, file);
+}
+
+/** Reads people.json. A missing file means nobody is invited (never "everyone may enter"). */
+export function readPeople(dataDir: string): Person[] {
+  try {
+    const data = JSON.parse(fs.readFileSync(peopleFile(dataDir), 'utf8')) as { people?: Person[] };
+    return Array.isArray(data.people) ? data.people : [];
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw err;
+  }
+}
+
+export function readSessions(dataDir: string): Session[] {
+  try {
+    const data = JSON.parse(fs.readFileSync(sessionsFile(dataDir), 'utf8')) as {
+      sessions?: Session[];
+    };
+    return Array.isArray(data.sessions) ? data.sessions : [];
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw err;
+  }
+}
+
+/** Reads the session id from a Cookie header. */
+export function sessionIdFromCookie(header: string | undefined): string | undefined {
+  for (const part of (header ?? '').split(';')) {
+    const [name, ...rest] = part.trim().split('=');
+    if (name === SESSION_COOKIE) return rest.join('=') || undefined;
+  }
+  return undefined;
+}
+
+export interface Resolved {
+  person: Person;
+  session: Session;
+  /** True when the cookie should be sent again (renewed at most once a day). */
+  renew: boolean;
+}
+
+export class AuthStore {
+  private people: Person[] = [];
+  private peopleStamp = '';
+  private readonly sessions = new Map<string, Session>();
+  private saveTimer: NodeJS.Timeout | undefined;
+
+  constructor(
+    private readonly dataDir: string,
+    private readonly saveDelayMs = 1000,
+  ) {
+    for (const session of readSessions(dataDir)) this.sessions.set(session.hash, session);
+    this.refresh();
+  }
+
+  /**
+   * Reloads people.json if it changed (the command line wrote it). Returns true if it did. A file
+   * that can't be read keeps the last good list, so a half-edited file never locks everyone out.
+   */
+  refresh(): boolean {
+    let stamp: string;
+    try {
+      const stat = fs.statSync(peopleFile(this.dataDir));
+      stamp = `${stat.mtimeMs}:${stat.size}`;
+    } catch {
+      stamp = 'missing';
+    }
+    if (stamp === this.peopleStamp) return false;
+    try {
+      this.people = readPeople(this.dataDir);
+      this.peopleStamp = stamp;
+      return true;
+    } catch (err) {
+      console.error('[auth] people.json could not be read, keeping the last version', err);
+      return false;
+    }
+  }
+
+  private findPerson(id: string): Person | undefined {
+    return this.people.find((p) => p.id === id);
+  }
+
+  private isValid(session: Session | undefined): Person | undefined {
+    if (!session || Date.now() - session.lastSeenAt > SESSION_MAX_AGE_MS) return undefined;
+    const person = this.findPerson(session.personId);
+    if (!person || person.revoked || session.createdAt < person.sessionsValidAfter)
+      return undefined;
+    return person;
+  }
+
+  /** Opens a session for a valid invite token. Returns the new session id (the cookie value). */
+  join(token: string): { sessionId: string; person: Person } | undefined {
+    this.refresh();
+    const hash = sha256(token);
+    const person = this.people.find((p) => p.inviteHash === hash && !p.revoked);
+    if (!person) return undefined;
+    const sessionId = newToken();
+    // Never before sessionsValidAfter: "logout" sets it 1 ms ahead, and a new join must still count.
+    const now = Math.max(Date.now(), person.sessionsValidAfter);
+    this.sessions.set(sha256(sessionId), {
+      hash: sha256(sessionId),
+      personId: person.id,
+      createdAt: now,
+      lastSeenAt: now,
+    });
+    this.scheduleSave();
+    return { sessionId, person };
+  }
+
+  /** The person behind a Cookie header, or undefined. */
+  resolve(cookieHeader: string | undefined): Resolved | undefined {
+    const sessionId = sessionIdFromCookie(cookieHeader);
+    if (!sessionId) return undefined;
+    this.refresh();
+    const session = this.sessions.get(sha256(sessionId));
+    const person = this.isValid(session);
+    if (!person || !session) return undefined;
+    const renew = Date.now() - session.lastSeenAt > RENEW_AFTER_MS;
+    if (renew) {
+      session.lastSeenAt = Date.now();
+      this.scheduleSave();
+    }
+    return { person, session, renew };
+  }
+
+  /** Whether a session (by hash) still counts, e.g. for open WebSocket connections. */
+  isSessionValid(hash: string): boolean {
+    return this.isValid(this.sessions.get(hash)) !== undefined;
+  }
+
+  private scheduleSave(): void {
+    if (this.saveTimer) return;
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = undefined;
+      this.save();
+    }, this.saveDelayMs);
+    this.saveTimer.unref();
+  }
+
+  /** Writes sessions.json now, dropping sessions that can never count again. */
+  save(): void {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = undefined;
+    for (const [hash, session] of this.sessions) {
+      if (!this.isValid(session)) this.sessions.delete(hash);
+    }
+    try {
+      writeJsonAtomic(sessionsFile(this.dataDir), { sessions: [...this.sessions.values()] });
+    } catch (err) {
+      // Sessions stay in memory and are written with the next change.
+      console.error('[auth] sessions.json could not be saved', err);
+    }
+  }
+}

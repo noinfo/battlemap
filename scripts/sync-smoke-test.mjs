@@ -12,28 +12,34 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const require = createRequire(path.join(repoRoot, 'apps/client/package.json'));
 const Y = require('yjs');
 const { WebsocketProvider } = require('y-websocket');
-const WebSocket = require('ws');
+const RawWebSocket = require('ws');
+import { authCommand, inviteAndJoin, webSocketWithCookie } from './test-invite.mjs';
 
 const PORT = 3911;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'battlemap-test-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const serverEntry = path.resolve(
+  process.env.SERVER_ENTRY ?? path.join(repoRoot, 'apps/server/dist/main.js'),
+);
+const BASE = `http://127.0.0.1:${PORT}`;
 let server;
+// Set once the test person has opened their invite link (D20).
+let cookie = '';
+let WebSocket = RawWebSocket;
 
 function startServer() {
-  server = spawn(
-    'node',
-    [path.resolve(process.env.SERVER_ENTRY ?? path.join(repoRoot, 'apps/server/dist/main.js'))],
-    {
-      env: {
-        ...process.env,
-        PORT: String(PORT),
-        HOST: '127.0.0.1',
-        DATA_DIR: dataDir,
-        SAVE_DEBOUNCE_MS: '100',
-      },
-      stdio: ['ignore', 'pipe', 'inherit'],
+  server = spawn('node', [serverEntry], {
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      HOST: '127.0.0.1',
+      DATA_DIR: dataDir,
+      SAVE_DEBOUNCE_MS: '100',
+      // Fast heartbeat, so a revoked person is noticed quickly.
+      PING_INTERVAL_MS: '300',
     },
-  );
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
   return new Promise((resolve) =>
     server.stdout.on('data', (d) => d.toString().includes('listening') && resolve()),
   );
@@ -43,10 +49,10 @@ async function stopServer() {
   server.kill('SIGTERM');
   await exited;
 }
-function client() {
+function client(WebSocketClass = WebSocket) {
   const doc = new Y.Doc();
   const provider = new WebsocketProvider(`ws://127.0.0.1:${PORT}/yjs`, 'test-room', doc, {
-    WebSocketPolyfill: WebSocket,
+    WebSocketPolyfill: WebSocketClass,
     disableBc: true,
     maxBackoffTime: 500,
   });
@@ -61,9 +67,78 @@ async function waitFor(check, label, timeout = 5000) {
   console.log(`  ✓ ${label}`);
 }
 
+/** Resolves with the HTTP status a WebSocket upgrade was refused with, or 101 if it opened. */
+function upgradeStatus(WebSocketClass, options = {}) {
+  return new Promise((resolve) => {
+    const ws = new WebSocketClass(`ws://127.0.0.1:${PORT}/yjs/test-room`, options);
+    ws.on('open', () => (ws.close(), resolve(101)));
+    ws.on('unexpected-response', (_req, res) => resolve(res.statusCode));
+    ws.on('error', () => resolve(0));
+  });
+}
+
+async function gateTests() {
+  const page = await fetch(`${BASE}/r/some-room`);
+  if (page.status !== 401 || !(await page.text()).includes('private')) {
+    throw new Error(`stranger got the app: ${page.status}`);
+  }
+  console.log('  ✓ stranger sees the private page');
+  for (const url of ['/api/rooms/test-room', '/api/me', '/uploads/test-room/x.png', '/main.js']) {
+    const status = (await fetch(`${BASE}${url}`)).status;
+    if (status !== 401) throw new Error(`stranger got ${url}: ${status}`);
+  }
+  console.log('  ✓ stranger gets no API, pictures or app files');
+  if ((await upgradeStatus(RawWebSocket)) !== 401) throw new Error('stranger got a WebSocket');
+  console.log('  ✓ stranger gets no live connection');
+  const bad = await fetch(`${BASE}/join?k=not-a-real-link`, { redirect: 'manual' });
+  if (bad.status !== 404 || bad.headers.get('set-cookie')) throw new Error('bad link accepted');
+  console.log('  ✓ invalid invite link refused');
+  const fake = await fetch(`${BASE}/`, { headers: { cookie: 'bm_session=made-up' } });
+  if (fake.status !== 401) throw new Error('made-up cookie accepted');
+  console.log('  ✓ made-up cookie refused');
+
+  ({ cookie } = await inviteAndJoin(serverEntry, dataDir, BASE, 'Tester'));
+  WebSocket = webSocketWithCookie(RawWebSocket, cookie);
+  console.log('  ✓ invite link opens a session');
+  const me = await (await fetch(`${BASE}/api/me`, { headers: { cookie } })).json();
+  if (me.person?.name !== 'Tester') throw new Error(`/api/me: ${JSON.stringify(me)}`);
+  console.log('  ✓ /api/me knows who it is');
+  if ((await upgradeStatus(WebSocket, { origin: 'https://evil.example' })) !== 403) {
+    throw new Error('WebSocket from another site accepted');
+  }
+  console.log('  ✓ WebSocket from another site refused');
+  const headers = (await fetch(`${BASE}/`, { headers: { cookie } })).headers;
+  if (!headers.get('content-security-policy')?.includes("frame-ancestors 'none'")) {
+    throw new Error('security headers missing');
+  }
+  console.log('  ✓ security headers sent');
+}
+
+/** A revoked person is thrown out of open rooms; others stay. */
+async function revokeTest() {
+  const bo = await inviteAndJoin(serverEntry, dataDir, BASE, 'Bo');
+  const boClient = client(webSocketWithCookie(RawWebSocket, bo.cookie));
+  const stays = client();
+  await waitFor(() => boClient.provider.synced && stays.provider.synced, 'Bo connected');
+  let closeCode = 0;
+  boClient.provider.on('connection-close', (event) => (closeCode ||= event?.code ?? -1));
+  authCommand(serverEntry, dataDir, 'revoke', 'Bo');
+  await waitFor(() => closeCode === 4401, 'revoked person is disconnected (4401)');
+  boClient.provider.destroy();
+  await sleep(500);
+  if (!stays.provider.wsconnected) throw new Error('others were disconnected too');
+  console.log('  ✓ others stay connected');
+  stays.provider.destroy();
+  const after = await fetch(`${BASE}/join?k=${bo.token}`, { redirect: 'manual' });
+  if (after.status !== 404) throw new Error('revoked link still works');
+  console.log('  ✓ revoked link refused');
+}
+
 try {
   await startServer();
-  const res = await fetch(`http://127.0.0.1:${PORT}/r/some-room`);
+  await gateTests();
+  await revokeTest();
+  const res = await fetch(`http://127.0.0.1:${PORT}/r/some-room`, { headers: { cookie } });
   console.log(
     `  ✓ SPA route answers ${res.status} (${(await res.text()).includes('<app-root') ? 'index.html' : 'other'})`,
   );
@@ -116,7 +191,11 @@ try {
 
   // Room name check used when creating a room.
   const status = async (id) =>
-    (await (await fetch(`http://127.0.0.1:${PORT}/api/rooms/${id}`)).json()).exists;
+    (
+      await (
+        await fetch(`http://127.0.0.1:${PORT}/api/rooms/${id}`, { headers: { cookie } })
+      ).json()
+    ).exists;
   if (!(await status('test-room'))) throw new Error('test-room should exist');
   console.log('  ✓ existing room name reported as taken');
   if (await status('brave-owlbear-1234')) throw new Error('unused room should be free');
@@ -125,6 +204,7 @@ try {
   // Invalid room ids are rejected.
   const bad = new WebSocket(`ws://127.0.0.1:${PORT}/yjs/..%2Fetc`);
   await new Promise((r) => bad.on('error', r).on('unexpected-response', r));
+  bad.on('error', () => undefined);
   console.log('  ✓ invalid room id rejected');
 
   console.log('All sync smoke tests passed.');

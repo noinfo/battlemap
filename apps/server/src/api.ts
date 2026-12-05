@@ -12,9 +12,12 @@ import {
   type GmRequest,
   type GmStatusResponse,
   type ImageUploadResponse,
+  type MeResponse,
   type RoomStatusResponse,
 } from '@battlemap/shared';
+import type { Person } from './auth-store.js';
 import { AttemptLimiter, GmStore } from './gm-store.js';
+import { clientAddress } from './security.js';
 import { IMAGE_MIME, sniffImageType, UploadStore } from './upload-store.js';
 
 class HttpError extends Error {
@@ -47,15 +50,9 @@ async function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
-function clientKey(req: IncomingMessage): string {
-  // Behind the Uberspace nginx proxy the real client address is in X-Forwarded-For.
-  const forwarded = req.headers['x-forwarded-for'];
-  const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim();
-  return first || req.socket.remoteAddress || 'unknown';
-}
-
 /**
- * HTTP API:
+ * HTTP API (behind the invite gate, D20):
+ *   GET  /api/me                     → { person } (who this browser belongs to)
  *   GET  /api/rooms/<room>           → { exists } (name check when creating a room)
  *   GET  /api/rooms/<room>/gm        → { hasPassword }
  *   POST /api/rooms/<room>/gm        { action: 'claim' | 'login', password } → { ok: true } | { error }
@@ -116,7 +113,7 @@ export function createApiHandler(
         : fail(409, 'already-set');
     }
     if (request.action === 'login') {
-      const key = `${clientKey(req)}|${roomId}`;
+      const key = `${clientAddress(req)}|${roomId}`;
       if (limiter.isBlocked(key)) return fail(429, 'too-many-attempts');
       if (await gm.verify(roomId, password)) return sendJson(res, 200, { ok: true });
       limiter.recordFailure(key);
@@ -160,12 +157,25 @@ export function createApiHandler(
     pipeline(fs.createReadStream(resolved.file), res, () => undefined);
   }
 
-  return async (req: IncomingMessage, res: ServerResponse): Promise<boolean> => {
+  /** `person` is null when the invite gate is off (local development). */
+  return async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    person: Person | null = null,
+  ): Promise<boolean> => {
     // URL.parse returns null for malformed URLs such as "//" instead of throwing.
     const pathname = URL.parse(req.url ?? '/', 'http://localhost')?.pathname;
     if (pathname === undefined) return false; // the static handler answers 400
     const parts = pathname.split('/').filter(Boolean);
     try {
+      if (pathname === `${API_PATH}/me`) {
+        if (req.method !== 'GET') throw new HttpError(405, 'method-not-allowed');
+        const body: MeResponse = {
+          person: person && { id: person.id, name: person.name, admin: person.admin },
+        };
+        sendJson(res, 200, body);
+        return true;
+      }
       if (pathname.startsWith(`${API_PATH}/`)) {
         // /api/rooms/<room> or /api/rooms/<room>/<resource>
         const [, rooms, roomId, resource] = parts;

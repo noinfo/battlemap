@@ -24,7 +24,7 @@ import {
 } from '@battlemap/shared';
 import { Board, type Tool } from '../board/board';
 import { DEFAULT_ZOOM, formatZoom, MAX_ZOOM, MIN_ZOOM } from '../board/zoom';
-import { ApiService } from '../core/api';
+import { ApiService, reloadIfAccessEnded } from '../core/api';
 import { IdentityService, PLAYER_COLORS } from '../core/identity.service';
 import { lockPageScroll } from '../core/page-lock';
 import { RoomConnection } from '../core/room-connection';
@@ -272,6 +272,13 @@ export class RoomPage implements OnDestroy {
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    // Suggest the invited person's name for joining, unless it was already changed (D20).
+    const suggested = this.name();
+    void reloadIfAccessEnded().then((me) => {
+      const person = me === 'unknown' ? null : me.person;
+      if (person && this.name() === suggested) this.name.set(person.name);
+    });
+
     // While the room is shown the page never scrolls – otherwise iOS Safari mixes up where
     // touches land (D19).
     effect((onCleanup) => {

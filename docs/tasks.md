@@ -17,8 +17,8 @@ Work through these in order:
 
 Alongside: **iPads must work well** (T1.13) – check every new feature with touch on iPad Safari.
 
-6. **Private access (Phase 7, D20):** planned 2026-12-04, lightweight version: personal invite links and a cookie.
-   Work through T7.1 → T7.8 in order. Before deploying the gate (T7.3), add everyone with the command line and send
+6. **Private access (Phase 7, D20):** lightweight version: personal invite links and a cookie. T7.1–T7.4 and T7.7
+   done 2026-12-04; next T7.5 (many devices), T7.6 (Invites page), T7.8 (rollout). Before deploying the gate (T7.3), add everyone with the command line and send
    their links (T7.8), otherwise the group is locked out.
 
 **Later (not off the table):** themed map grounds for scenes without a picture (T6.8), room-wide themes (T6.9), movement paths (T2.4), phone controller view (Phase 3), handouts (T2.6, T4.4), linting (T0.4e), coordinate display modes (T1.8b), Phase 4 polish and extras (incl. the token drawers idea, T4.6).
@@ -147,20 +147,20 @@ features get every look for free.
 
 Goal: only invited friends get in, with no password and no prompt after opening their personal link once.
 
-- [ ] T7.1 Hardening that doesn't need sign-in:
+- [x] T7.1 Hardening that doesn't need sign-in:
   - security headers on every answer (CSP with a hash for the inline theme script, `frame-ancestors 'none'`,
     `Referrer-Policy: no-referrer`, `nosniff`, `Permissions-Policy`);
   - rate-limit key from the last `X-Forwarded-For` entry (check on Uberspace what nginx sends);
   - Origin check on POST and on the WebSocket upgrade;
   - tests for each.
-- [ ] T7.2 Auth store and command line:
+- [x] T7.2 Auth store and command line:
   - `data/auth/people.json` (command line, read-modify-write, atomic) and `sessions.json` (server only);
   - reload `people.json` when it changes;
   - `auth add|list|rotate|revoke|unrevoke|logout|admin`, both as `npm run auth -- …` and in the release bundle
     (`node server/main.mjs auth …`);
   - shared types in `packages/shared`;
   - unit tests: only hashes are stored, rotate invalidates the old link, logout/revoke invalidate sessions.
-- [ ] T7.3 The gate:
+- [x] T7.3 The gate:
   - `/join?k=` with rate limit; cookie `bm_session` (HttpOnly, Lax, Secure in production, 1 year, renewed daily);
   - `personFromCookieHeader` checks every HTTP request and the WebSocket upgrade, default deny;
   - open without a cookie: `/join`, `/healthz` and the private page's files only;
@@ -173,7 +173,7 @@ Goal: only invited friends get in, with no password and no prompt after opening 
     - a tampered cookie is refused;
     - a revoked person is disconnected while others stay;
     - `/healthz` stays open.
-- [ ] T7.4 Client:
+- [x] T7.4 Client:
   - `GET /api/me` ("Playing as Ana" on the start page);
   - on close code 4401 or an API 401, stop reconnecting and show "Your access has ended – ask your GM" instead of
     "Reconnecting…";
@@ -195,7 +195,7 @@ Goal: only invited friends get in, with no password and no prompt after opening 
   - new link, end sign-ins, lock out / let in, admin on/off;
   - the last admin can't lock themselves out;
   - built from the shared UI components, phone-friendly.
-- [ ] T7.7 Docs: `docs/deploy-uberspace.md` (command line usage, backup of `data/auth/`).
+- [x] T7.7 Docs: `docs/deploy-uberspace.md` (command line usage, backup of `data/auth/`).
 - [ ] T7.8 Rollout:
   - add the group with the command line and send each person their link before the gate goes live;
   - check on desktop, iPad and iPhone (Safari, and a home-screen app if anyone uses one).

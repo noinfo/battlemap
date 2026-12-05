@@ -14,6 +14,7 @@
     "dev:server": "npm run build -w @battlemap/shared && npm run dev -w @battlemap/server",
     "dev:client": "npm run start -w @battlemap/client",
     "start": "node apps/server/dist/main.js",
+    "auth": "node apps/server/dist/main.js auth",
     "test": "npm run build -w @battlemap/shared && npm test -w @battlemap/shared && npm run build -w @battlemap/server && npm test -w @battlemap/server && npm test -w @battlemap/client -- --watch=false",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

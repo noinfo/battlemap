@@ -236,7 +236,7 @@ none`, and any leftover scroll offset is removed right away and whenever the vis
 - The router scrolls every new page to the top.
 - Chrome's device emulation doesn't show the Safari behaviour; the fix needs a check on a real iPhone.
 
-## D20 – Private access: personal invite links and a long-lived cookie (2026-12-04, planned)
+## D20 – Private access: personal invite links and a long-lived cookie (2026-12-04, gate implemented)
 
 Until now the room name was the only key. Suggested names have about 4.7 million combinations, and
 `GET /api/rooms/<room>` answered "exists" without a rate limit, so all rooms could be found in hours. Threat model
@@ -320,3 +320,16 @@ same personal link again.
   If one person used two devices as two players before, both move into the same person. Risk: in a browser that
   someone else used before, the signed-in person takes over that person's tokens. Ownership is only advisory, and the
   GM can reassign owners in the token panel, so that's acceptable.
+
+- **As built (2026-12-04, T7.1–T7.4):**
+  - Server: `security.ts` (headers, client address, origin check), `auth-store.ts` (the two files), `auth-gate.ts`
+    (`/join`, cookie, private pages), `auth-cli.ts`. On Uberspace: `~/battlemap/auth.sh`.
+  - The CSP hashes are computed at start-up from the built `index.html`. It has two inline scripts: the theme
+    loader and Angular's own stylesheet switch, so a changed script can't silently break the app.
+    `style-src 'unsafe-inline'` stays for Angular's component styles.
+  - Open connections are checked with the heartbeat (every 25 s), which also re-reads `people.json`.
+  - The client asks `/api/me` whenever its connection closes. When the answer is 401, it reloads, and the server
+    then shows the private page. This needs no extra screen and no endless "Reconnecting…".
+  - `npm run dev:server` runs with `AUTH=off`, and so does the theme screenshot script.
+  - The smoke test covers the gate against the release bundle: strangers refused everywhere, a bad link, a made-up
+    cookie, another site's WebSocket, and revoke disconnecting only that person.

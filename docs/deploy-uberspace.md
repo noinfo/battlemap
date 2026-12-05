@@ -42,6 +42,28 @@ Run on the Uberspace host via SSH. Already done: `uberspace web domain add battl
 
 Your main domain keeps its existing backend — the backend in step 3 only applies to the subdomain.
 
+## Invites (who may get in, D20)
+
+Battlemap is private: only people with a personal invite link get in. Manage them on the host with `auth.sh`:
+
+```sh
+~/battlemap/auth.sh add Ana          # prints Ana's personal link – send it to her (shown only once)
+~/battlemap/auth.sh add Fabian --admin
+~/battlemap/auth.sh list             # who, how many devices, last visit
+~/battlemap/auth.sh rotate Ana       # new link (old one stops working, her devices stay in)
+~/battlemap/auth.sh logout Ana       # sign out all her devices (her link still works)
+~/battlemap/auth.sh revoke Ana       # lock her out; open rooms close for her within ~30 s
+~/battlemap/auth.sh unrevoke Ana     # let her in again with her link
+```
+
+Opening the link once lets that browser in for a year (renewed on every visit); the same link works on a second
+device. The data is in `~/battlemap-data/auth/` (`people.json`, `sessions.json` – only hashes, no links or cookies).
+Deleting `sessions.json` (with the service stopped) signs everyone out; their links keep working.
+
+**Before the first release with invites goes live** (it locks out everyone without a link): copy the new
+`battlemap.ini` (it sets `PUBLIC_URL`, step 2 above), run `update.sh`, then `auth.sh add` everyone and send them their
+links. Never set `AUTH=off` on the host – it switches the gate off.
+
 ## Updating
 
 After a push to `main` and a green CI run:
@@ -62,7 +84,11 @@ If `battlemap.ini` changed in a release, copy it again (step 2) before running `
 - Which release is running: `cat ~/battlemap/VERSION`
 - Port already used: change `PORT` in `~/etc/services.d/battlemap.ini` and the web backend, then
   `supervisorctl reread && supervisorctl update`.
-- Backup: copy `~/battlemap-data` (one `.ydoc` file per room).
+- Backup: copy `~/battlemap-data` (one `.ydoc` file per room, plus `auth/` with the invites).
+- Someone sees "Battlemap is private" although invited: their cookie is gone (other browser, cleared data, or a
+  home-screen app on iOS) – they open their link again in that browser. `auth.sh list` shows whether they're locked out.
+- Everything answers 403 after an update: the origin check doesn't match the proxy's `Host` header. Check
+  `supervisorctl tail battlemap stderr` and report it.
 
 ## Testing a release locally
 

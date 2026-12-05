@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { normalizeRoomName, randomRoomName, roomNameProblem } from '@battlemap/shared';
-import { ApiService } from '../core/api';
+import { ApiService, reloadIfAccessEnded } from '../core/api';
 import { IdentityService } from '../core/identity.service';
 import { ThemePicker } from '../theme/theme-picker';
 import { UI } from '../ui';
@@ -26,6 +26,11 @@ const CHECK_DELAY_MS = 300;
     <main class="home">
       <h1>Battlemap</h1>
       <p class="lead">A shared battle mat for your online table.</p>
+      @if (personName(); as person) {
+        <p class="who">
+          Playing as <strong>{{ person }}</strong>
+        </p>
+      }
 
       @if (recentRooms().length > 0) {
         <app-card>
@@ -177,6 +182,9 @@ const CHECK_DELAY_MS = 300;
       margin-top: 0;
       color: var(--text-muted);
     }
+    .who {
+      margin: 0;
+    }
     app-card {
       margin-top: 1rem;
     }
@@ -292,6 +300,14 @@ export class HomePage implements OnDestroy {
   readonly recentRooms = signal(this.identities.recentRooms());
   readonly roomId = signal('');
   readonly error = signal('');
+  /** The invited person this browser belongs to (D20); empty without the invite gate. */
+  readonly personName = signal('');
+
+  constructor() {
+    void reloadIfAccessEnded().then((me) => {
+      if (me !== 'unknown' && me.person) this.personName.set(me.person.name);
+    });
+  }
 
   /* ---------- Create a room ---------- */
 
