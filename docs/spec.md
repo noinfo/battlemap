@@ -81,8 +81,10 @@ any prompt.
 1. **Background** (optional): a map picture uploaded by the GM. Large pictures are scaled down in the browser
    (≤ 4096 px per side, safe for iPads) and compressed below ~1 MB. It can be moved and scaled.
 2. **Grid**: squares stay fixed; the **picture is moved and scaled to match them** (D13), so tokens, drawings and fog
-   always sit on clean squares. Tools: "squares across in the picture", size ±0.5 % / ±5 %, drag the picture, nudge
-   arrows, "top-left corner", "map size to picture". Grid lines: colour (light/dark/white/custom) and visibility 0–100 %
+   always sit on clean squares. **"Line up automatically"** finds the squares drawn in the picture and lines them up
+   (also right after a new picture is chosen; undoable; "no squares found" when there are none). Fine-tuning:
+   "squares across in the picture", size ±0.5 % / ±5 %, drag the picture, nudge arrows, "top-left corner", "map size
+   to picture". Grid lines: colour (light/dark/white/custom) and visibility 0–100 %
    (0 % hides the lines and the square labels, e.g. when the picture has its own squares).
    - **Square labels over a picture** sit on small dark, see-through pills with white letters, so they stay readable
      on light and dark parts of a map and don't fade with faint grid lines. On plain paper they stay subtle grey.

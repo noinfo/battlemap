@@ -9,7 +9,14 @@ import {
   type SceneBackground,
 } from '@battlemap/shared';
 import { ApiService } from '../core/api';
-import { gridCovering, initialBackground, squaresAcross, withSquaresAcross } from '../core/map-fit';
+import { detectGrid } from '../core/grid-detect';
+import {
+  alignedToGrid,
+  gridCovering,
+  initialBackground,
+  squaresAcross,
+  withSquaresAcross,
+} from '../core/map-fit';
 import type { RoomConnection } from '../core/room-connection';
 import { UI } from '../ui';
 
@@ -125,9 +132,25 @@ const NUDGE_PX = 2;
         <section aria-labelledby="align-title">
           <h3 id="align-title">Line the picture up with the grid</h3>
           <p class="hint small">
-            <strong>Drag the picture on the map</strong> to move it. If the picture has its own
-            squares, count them across and enter the number – then fine-tune.
+            If the picture has its own squares, let Battlemap find them, then fine-tune below.
+            <strong>Drag the picture on the map</strong> to move it.
           </p>
+          <div class="row">
+            <button
+              type="button"
+              appButton
+              variant="primary"
+              [disabled]="detecting()"
+              (click)="lineUpAutomatically()"
+              title="Finds the squares drawn in the picture and moves and scales the picture so they sit on the map grid. Undo puts it back."
+            >
+              <app-icon name="grid" />
+              {{ detecting() ? 'Looking for squares…' : 'Line up automatically' }}
+            </button>
+          </div>
+          @if (detectHint()) {
+            <p class="hint small" role="status">{{ detectHint() }}</p>
+          }
           <form class="row" (submit)="$event.preventDefault(); applySquaresAcross()">
             <label for="squares-across">Squares across in the picture</label>
             <input
@@ -287,6 +310,9 @@ export class MapSetupPanel {
     return bg ? squaresAcross(bg) : 0;
   });
   readonly uploading = signal(false);
+  readonly detecting = signal(false);
+  /** Why the automatic line-up did nothing (not undoable, so not a toast). */
+  readonly detectHint = signal('');
   readonly error = signal('');
 
   step(axis: 'cols' | 'rows', delta: number): void {
@@ -329,6 +355,8 @@ export class MapSetupPanel {
             }
           : initialBackground(map.url, map.width, map.height, conn.grid()),
       );
+      // A new picture: try to line up its own squares right away (quietly if it has none).
+      if (!sameShape) await this.lineUpAutomatically(true);
     } catch {
       this.error.set('That picture could not be used. Try a JPG or PNG.');
     } finally {
@@ -339,6 +367,37 @@ export class MapSetupPanel {
   removePicture(): void {
     this.setBackground(undefined);
     this.notify.emit('Picture removed.');
+  }
+
+  /** Finds the picture's own squares and puts them on the grid; `quiet`: no message if none. */
+  async lineUpAutomatically(quiet = false): Promise<void> {
+    const bg = this.background();
+    if (!bg || this.detecting()) return;
+    this.detecting.set(true);
+    this.detectHint.set('');
+    try {
+      const found = await detectGrid(bg.url);
+      // The GM may have replaced or removed the picture meanwhile.
+      if (this.background()?.url !== bg.url) return;
+      if (!found) {
+        if (!quiet) {
+          this.detectHint.set(
+            'No squares found in the picture. Count them across and enter the number below.',
+          );
+        }
+        return;
+      }
+      const placed = alignedToGrid(this.background()!, found);
+      this.setBackground(placed);
+      this.notify.emit(
+        `Lined up: ${squaresAcross(placed)} squares across. Check the lines and fine-tune if needed.`,
+      );
+    } catch {
+      if (!quiet)
+        this.detectHint.set('The picture could not be checked. Line it up by hand below.');
+    } finally {
+      this.detecting.set(false);
+    }
   }
 
   applySquaresAcross(): void {

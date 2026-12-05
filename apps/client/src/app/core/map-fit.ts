@@ -38,3 +38,20 @@ export function initialBackground(
   if ((height * scale) / CELL > GRID_LIMITS.max) scale = (GRID_LIMITS.max * CELL) / height;
   return { url, width, height, x: 0, y: 0, scale };
 }
+
+/**
+ * Scales and moves the picture so the grid found in it (picture pixels) lies on the board's
+ * squares. The first picture line goes onto a board line near the top-left corner: a thin strip
+ * before it is cut off, a nearly whole square is left as a margin instead.
+ */
+export function alignedToGrid(
+  bg: SceneBackground,
+  found: { cell: number; offsetX: number; offsetY: number },
+): SceneBackground {
+  const scale = CELL / found.cell;
+  const shift = (offset: number) => {
+    const rest = (offset * scale) % CELL;
+    return rest > CELL * 0.75 ? CELL - rest : -rest;
+  };
+  return { ...bg, scale, x: shift(found.offsetX), y: shift(found.offsetY) };
+}

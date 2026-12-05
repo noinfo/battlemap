@@ -108,6 +108,11 @@ same risk, and building Angular on a shared host is heavy anyway.
 - The active scene is shared (`settings.activeSceneId`); the GM's private preview of another scene is local only.
 - Grid alignment: board squares are always 50 px at the origin; the picture gets an offset and scale. Tokens, drawings,
   fog and paths therefore always line up with the squares, whatever the picture looks like.
+- Automatic line-up (2026-12-05, T1.7c) runs in the browser with no library: brightness changes summed per column and
+  per row give a peak for every grid line; their spacing comes from the autocorrelation (the shortest spacing that
+  scores at least 60 % of the best, so thicker lines every few squares don't win), refined to sub-pixels with an even
+  comb, which also gives the first line. Only a grid with the same spacing across and down (±4 %) counts: floor tiles
+  and wall blocks rarely agree that well. A wrong result is one Undo away, and the manual tools stay for fine-tuning.
 - Map pictures are compressed in the browser until they're below ~950 KB (WebP, JPEG fallback), so a web-server upload
   limit (nginx defaults to 1 MB) can't get in the way. The server limit is 10 MB.
 
