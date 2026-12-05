@@ -30,7 +30,7 @@ type Mode = 'loading' | 'claim' | 'login' | 'logged-in' | 'offline';
             belongs to, and clear all drawings.
           </p>
           <div class="ui-dialog__actions">
-            <button type="button" appButton (click)="logout()">Stop being GM on this device</button>
+            <button type="button" appButton (click)="logout()">Stop being GM</button>
             <button type="button" appButton variant="primary" (click)="closed.emit()">Done</button>
           </div>
         }

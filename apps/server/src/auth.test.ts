@@ -52,10 +52,26 @@ test('each person keeps one room list, most recent first, across restarts', () =
   assert.deepEqual(ids(ana.id), ['cave', 'tower']);
   assert.deepEqual(ids(bo.id), ['tower'], 'lists are per person');
 
+  store.setGm(ana.id, 'tower', true);
+  store.recordVisit(ana.id, 'tower'); // a later visit keeps the GM flag
+  store.setGm(ana.id, 'keep', true); // GM in a room not visited yet: added to the list
+  assert.deepEqual(
+    store.roomsOf(ana.id).map((v) => [v.roomId, v.gm ?? false]),
+    [
+      ['keep', true],
+      ['tower', true],
+      ['cave', false],
+    ],
+  );
+  store.setGm(ana.id, 'keep', false);
+  assert.equal(store.roomsOf(ana.id)[0]?.gm, undefined, 'leaving GM forgets the flag');
+
   store.forgetRoom(ana.id, 'cave');
+  store.forgetRoom(ana.id, 'keep');
   assert.deepEqual(ids(ana.id), ['tower']);
   store.save();
   assert.deepEqual(ids(ana.id, new AuthStore(dir)), ['tower'], 'kept after a restart');
+  assert.equal(new AuthStore(dir).roomsOf(ana.id)[0]?.gm, true, 'GM flag kept too');
 });
 
 test('--email prints the link inside a filled-in email', () => {

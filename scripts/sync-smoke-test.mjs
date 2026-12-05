@@ -131,6 +131,25 @@ async function roomListTest() {
     throw new Error(`room not removed from the list: ${del.status}`);
   }
   console.log('  ✓ room removed from the list');
+
+  // GM follows the person to their other devices (D20).
+  const gm = (body) =>
+    fetch(`${BASE}/api/rooms/gm-room/gm`, {
+      method: 'POST',
+      headers: { cookie, origin: BASE, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const gmFlag = async () =>
+    (await (await fetch(`${BASE}/api/me/rooms`, { headers: { cookie } })).json()).rooms.find(
+      (r) => r.roomId === 'gm-room',
+    )?.gm;
+  if ((await gm({ action: 'claim', password: 'secret' })).status !== 200 || !(await gmFlag())) {
+    throw new Error('GM not remembered for the person');
+  }
+  if ((await gm({ action: 'leave' })).status !== 200 || (await gmFlag())) {
+    throw new Error('leaving GM not remembered for the person');
+  }
+  console.log('  ✓ GM is remembered for the person, and leaving it too');
 }
 
 /** A revoked person is thrown out of open rooms; others stay. */

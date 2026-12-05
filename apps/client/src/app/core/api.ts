@@ -99,8 +99,20 @@ export class ApiService {
     }
   }
 
+  /** GM on another of the person's devices (D20): GM here too. */
+  rememberGm(roomId: string): void {
+    rememberGm(roomId, true);
+  }
+
+  /** Stops being GM here, and on the person's other devices (D20). */
   forgetGm(roomId: string): void {
     rememberGm(roomId, false);
+    const request: GmRequest = { action: 'leave' };
+    void fetch(`${API_PATH}/rooms/${roomId}/gm`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(request),
+    }).catch(() => undefined);
   }
 
   /** Uploads a map picture for a scene background. */

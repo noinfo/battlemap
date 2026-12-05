@@ -319,7 +319,14 @@ export class HomePage implements OnDestroy {
     void reloadIfAccessEnded().then(async (me) => {
       if (me === 'unknown' || !me.person) return;
       this.personName.set(me.person.name);
-      this.myRooms = (await this.api.myRooms())?.map((r) => r.roomId) ?? [];
+      const rooms = await this.api.myRooms();
+      if (!rooms) return;
+      this.myRooms = rooms.map((r) => r.roomId);
+      // Rooms this person removed on another device: gone from this device's list too.
+      for (const { roomId } of this.identities.recentRooms()) {
+        const joinedAsMe = this.identities.get(roomId)?.id === me.person.id;
+        if (joinedAsMe && !this.myRooms.includes(roomId)) this.identities.removeRecentRoom(roomId);
+      }
       this.recentRooms.set(this.allRooms());
     });
   }

@@ -311,8 +311,7 @@ same personal link again.
     joining a room where the person already has an entry takes name and colour from there and skips the join form.
     A rename on one device updates the map, and the other devices follow live.
   - **Undo stays per device:** the phone's Undo undoes the phone's changes, not the laptop's.
-  - **GM status stays per device** (D3/D9): the laptop can be the GM while the phone of the same person stays a
-    player view.
+  - ~~GM status stays per device~~ (changed 2026-12-05, see "Fixes" below): GM follows the person.
   - **The rooms list belongs to the person:** the server records the rooms a person has joined (on the WebSocket
     upgrade), so the start page shows them on every device.
 - **Moving over old identities.** A device may have an identity from before invites (a random id) that owns tokens.
@@ -349,3 +348,17 @@ same personal link again.
     room link alone records nothing. The start page shows the person's rooms first, then rooms only this device
     knows (joined before T7.5). Removing a room removes it on all devices.
   - Moving old identities: `moveIdentity` (client) runs once per connection after the first sync.
+- **Fixes (2026-12-05, after the first real use):**
+  - **A device showed another person.** A browser that opens someone else's link (e.g. the GM testing it)
+    becomes that person. The rejoin then treated the local identity of the previous person as an "old device
+    identity" and moved its tokens, drawings and `players` entry to the new person. Now only identities without
+    `personName` (from before invites) are ever moved, both in the room page and in `moveIdentity`. A local
+    identity of another person is ignored: the device rejoins only if the room is in the new person's list.
+  - **GM per person.** A device that got a room from the server list had no GM flag, so the GM "lost" GM access
+    there. A successful GM claim or login now also sets `gm` on the person's entry in `rooms.json`, and a rejoining
+    device takes it over (`/api/me/rooms`). "Stop being GM" clears it (`action: 'leave'`), but devices that were
+    GM already stay GM until they stop too. GM logins from before this change are not on the server: log in once
+    more on any device. Without the gate, GM stays per device.
+  - **Removing a room on all devices.** The start page dropped a removed room only on the device where it was
+    removed; the others still had it in their local list. Now a device also drops local rooms it joined as this
+    person (player id = person id) that are missing from the person's server list. Rooms joined before invites stay.

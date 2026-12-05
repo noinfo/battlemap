@@ -12,9 +12,11 @@ export const SYSTEM_ORIGIN = 'system';
  */
 export function moveIdentity(doc: Y.Doc, oldId: string, person: PlayerIdentity): number {
   if (oldId === person.id) return 0;
+  const players = doc.getMap<PlayerIdentity>(DOC_KEYS.players);
+  // Another invited person's identity is never taken over, only a device's own old one.
+  if (players.get(oldId)?.personName) return 0;
   const tokens = doc.getMap<Token>(DOC_KEYS.tokens);
   const strokes = doc.getMap<Stroke>(DOC_KEYS.strokes);
-  const players = doc.getMap<PlayerIdentity>(DOC_KEYS.players);
   let moved = 0;
   doc.transact(() => {
     for (const [id, token] of tokens) {

@@ -198,7 +198,8 @@ export interface MeResponse {
  * DELETE /api/me/rooms/<room> removes one from the list (the room itself stays).
  */
 export interface MyRoomsResponse {
-  rooms: { roomId: string; lastVisitAt: number }[];
+  /** `gm`: logged in as GM there, on any of the person's devices. */
+  rooms: { roomId: string; lastVisitAt: number; gm?: boolean }[];
 }
 
 export const GM_PASSWORD_MIN_LENGTH = 4;
@@ -213,9 +214,9 @@ export interface GmStatusResponse {
 }
 
 export interface GmRequest {
-  /** "claim": set the password for a room that has none yet; "login": check it. */
-  action: 'claim' | 'login';
-  password: string;
+  /** "claim": set the password for a room that has none yet; "login": check it; "leave": stop. */
+  action: 'claim' | 'login' | 'leave';
+  password?: string;
 }
 
 export type GmErrorCode = 'wrong-password' | 'already-set' | 'too-short' | 'too-many-attempts';

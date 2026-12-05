@@ -333,16 +333,23 @@ export class RoomPage implements OnDestroy {
     const known = this.identities.get(roomId);
     if (!person) {
       if (known) this.connect(roomId, known, { adopt: true });
-    } else if (known || (await this.api.myRooms())?.some((r) => r.roomId === roomId)) {
-      // Name and colour come from the room's entry once connected; these are only a start.
-      const identity = this.identities.save(
-        roomId,
-        known?.name ?? person.name,
-        known?.color ?? this.color(),
-        person,
-      );
-      const moveFrom = known && known.id !== person.id ? known.id : undefined;
-      this.connect(roomId, identity, { adopt: true, moveFrom });
+    } else {
+      // A local identity of another person (the device switched people with a link) isn't ours:
+      // never take it over, or that person's tokens would move to this one.
+      const mine = known && (known.id === person.id || !known.personName) ? known : undefined;
+      const visit = (await this.api.myRooms())?.find((r) => r.roomId === roomId);
+      if (visit?.gm) this.api.rememberGm(roomId);
+      if (mine || visit) {
+        // Name and colour come from the room's entry once connected; these are only a start.
+        const identity = this.identities.save(
+          roomId,
+          mine?.name ?? person.name,
+          mine?.color ?? this.color(),
+          person,
+        );
+        const moveFrom = mine && mine.id !== person.id ? mine.id : undefined;
+        this.connect(roomId, identity, { adopt: true, moveFrom });
+      }
     }
     this.ready.set(true);
   }

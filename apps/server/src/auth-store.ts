@@ -32,6 +32,8 @@ export interface Session {
 export interface RoomVisit {
   roomId: string;
   lastVisitAt: number;
+  /** Logged in as GM there (with the room's password) – on all of the person's devices. */
+  gm?: boolean;
 }
 
 /** Longest room list kept per person (oldest visits drop off). */
@@ -206,8 +208,9 @@ export class AuthStore {
 
   /** Remembers that a person opened a room (moves it to the top of their list). */
   recordVisit(personId: string, roomId: string): void {
-    const others = this.roomsOf(personId).filter((v) => v.roomId !== roomId);
-    const visits = [{ roomId, lastVisitAt: Date.now() }, ...others];
+    const old = this.roomsOf(personId).find((v) => v.roomId === roomId);
+    const others = this.roomsOf(personId).filter((v) => v !== old);
+    const visits = [{ roomId, lastVisitAt: Date.now(), ...(old?.gm && { gm: true }) }, ...others];
     this.rooms.set(personId, visits.slice(0, MAX_ROOMS_PER_PERSON));
     this.scheduleSave();
   }
@@ -215,6 +218,23 @@ export class AuthStore {
   /** The rooms a person joined, most recent first. */
   roomsOf(personId: string): RoomVisit[] {
     return this.rooms.get(personId) ?? [];
+  }
+
+  /** Remembers (or forgets) that the person is GM in a room; adds the room to their list. */
+  setGm(personId: string, roomId: string, gm: boolean): void {
+    const visits = this.roomsOf(personId);
+    const visit = visits.find((v) => v.roomId === roomId);
+    if (!visit && !gm) return;
+    const updated: RoomVisit = { ...(visit ?? { roomId, lastVisitAt: Date.now() }) };
+    if (gm) updated.gm = true;
+    else delete updated.gm;
+    this.rooms.set(
+      personId,
+      visit
+        ? visits.map((v) => (v === visit ? updated : v))
+        : [updated, ...visits].slice(0, MAX_ROOMS_PER_PERSON),
+    );
+    this.scheduleSave();
   }
 
   /** Removes a room from a person's list only; the room itself stays. */

@@ -56,6 +56,20 @@ describe('moveIdentity', () => {
     expect(undo.undoStack.length).toBe(0);
   });
 
+  it("never takes over another invited person's identity", () => {
+    const doc = new Y.Doc();
+    const tokens = doc.getMap<Token>(DOC_KEYS.tokens);
+    const players = doc.getMap<PlayerIdentity>(DOC_KEYS.players);
+    tokens.set('fabian-token', token('fabian-token', 'p_fabian'));
+    const fabian = { id: 'p_fabian', name: 'GM', color: '#000000', personName: 'Fabian' };
+    players.set('p_fabian', fabian);
+    const julia = { id: 'p_julia', name: 'Julia', color: '#29a3d6', personName: 'Julia' };
+
+    expect(moveIdentity(doc, 'p_fabian', julia)).toBe(0);
+    expect(tokens.get('fabian-token')?.ownerId).toBe('p_fabian');
+    expect(players.get('p_fabian')).toEqual(fabian);
+  });
+
   it('does nothing when the id is already the person', () => {
     const doc = new Y.Doc();
     doc.getMap<Token>(DOC_KEYS.tokens).set('t', token('t', 'p_ana'));

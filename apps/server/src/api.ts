@@ -59,6 +59,7 @@ async function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
  *   GET  /api/rooms/<room>           → { exists } (name check when creating a room)
  *   GET  /api/rooms/<room>/gm        → { hasPassword }
  *   POST /api/rooms/<room>/gm        { action: 'claim' | 'login', password } → { ok: true } | { error }
+ *                                    (remembered for the person, D20); { action: 'leave' } forgets it
  *   POST /api/rooms/<room>/images    raw image body (png/jpeg/webp) → { url }
  *   GET  /uploads/<room>/<file>      uploaded image
  * Returns false if the request is not for the API.
@@ -91,7 +92,12 @@ export function createApiHandler(
     sendJson(res, 200, body);
   }
 
-  async function handleGm(req: IncomingMessage, res: ServerResponse, roomId: string) {
+  async function handleGm(
+    req: IncomingMessage,
+    res: ServerResponse,
+    roomId: string,
+    person: Person | null,
+  ) {
     if (req.method === 'GET') {
       const body: GmStatusResponse = { hasPassword: await gm.hasPassword(roomId) };
       sendJson(res, 200, body);
@@ -108,20 +114,24 @@ export function createApiHandler(
     }
     const password = typeof request.password === 'string' ? request.password : '';
     const fail = (status: number, error: GmErrorCode) => sendJson(res, status, { error });
+    // GM follows the person to all their devices (D20); without the gate it stays per device.
+    const remember = (isGm: boolean) => {
+      if (person) options.auth?.setGm(person.id, roomId, isGm);
+      sendJson(res, 200, { ok: true });
+    };
 
     if (request.action === 'claim') {
       if (password.length < GM_PASSWORD_MIN_LENGTH) return fail(400, 'too-short');
-      return (await gm.claim(roomId, password))
-        ? sendJson(res, 200, { ok: true })
-        : fail(409, 'already-set');
+      return (await gm.claim(roomId, password)) ? remember(true) : fail(409, 'already-set');
     }
     if (request.action === 'login') {
       const key = `${clientAddress(req)}|${roomId}`;
       if (limiter.isBlocked(key)) return fail(429, 'too-many-attempts');
-      if (await gm.verify(roomId, password)) return sendJson(res, 200, { ok: true });
+      if (await gm.verify(roomId, password)) return remember(true);
       limiter.recordFailure(key);
       return fail(401, 'wrong-password');
     }
+    if (request.action === 'leave') return remember(false);
     throw new HttpError(400, 'bad-request');
   }
 
@@ -208,7 +218,7 @@ export function createApiHandler(
           throw new HttpError(404, 'not-found');
         }
         if (resource === undefined) handleRoomStatus(req, res, roomId);
-        else if (resource === 'gm') await handleGm(req, res, roomId);
+        else if (resource === 'gm') await handleGm(req, res, roomId, person);
         else if (resource === 'images') await handleImageUpload(req, res, roomId);
         else throw new HttpError(404, 'not-found');
         return true;
