@@ -26,6 +26,7 @@ h3 {
 }
 
 li {
+  min-width: 0; // long names and statuses shorten with "…" instead of widening the row
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -98,6 +99,20 @@ li {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.statuses {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--status);
+  color: var(--status-text);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 .turn-badge {

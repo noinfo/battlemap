@@ -1,6 +1,7 @@
 import { computed, signal } from '@angular/core';
 import {
   clampGridSize,
+  cleanStatuses,
   copyLabel,
   DEFAULT_SCENE_ID,
   defaultScene,
@@ -442,6 +443,12 @@ export class RoomConnection {
       if (next[key] === undefined) delete next[key];
     }
     this.doc.transact(() => this.tokensMap.set(id, next));
+  }
+
+  /** A token's statuses (D21); undoable like every token edit. */
+  setTokenStatuses(id: string, statuses: string[]): void {
+    const clean = cleanStatuses(statuses);
+    this.updateToken(id, { statuses: clean.length ? clean : undefined });
   }
 
   /**

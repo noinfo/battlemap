@@ -1,4 +1,4 @@
-import type { Token } from '@battlemap/shared';
+import { cleanStatuses, statusPillText, type Token } from '@battlemap/shared';
 import Konva from 'konva';
 import { isLightColor, textColorOn } from '../ui/colors';
 import { CELL } from './grid-layer';
@@ -15,6 +15,9 @@ const OUTLINE = {
 };
 
 const SELECTION_COLOR = '#2f6fdb';
+/** Same as --status / --status-text in styles/fixed.css (D21). */
+const STATUS_COLOR = '#6a3fb5';
+const STATUS_TEXT = '#ffffff';
 const TURN_COLOR = '#f2b01e';
 const INSET = 3;
 const RADIUS = 6;
@@ -24,6 +27,8 @@ export interface TokenRenderOptions {
   selected: boolean;
   /** Whose turn it is in the initiative order: gold ring. */
   hasTurn: boolean;
+  /** Far zoomed out: statuses only as a dot, so the map stays readable (D21). */
+  compactStatus: boolean;
   /** Called when a token picture finished loading, so the token can be redrawn. */
   onImageLoaded: () => void;
 }
@@ -175,6 +180,56 @@ export function renderTokenContent(
     );
     node.add(plate);
   }
+
+  addStatus(node, token, size, options.compactStatus);
+}
+
+/**
+ * Statuses (D21): a pill centred on the token's top edge ("Prone +2"), opposite the name plate.
+ * Far zoomed out only a dot in the top-right corner.
+ */
+function addStatus(node: Konva.Group, token: Token, size: number, compact: boolean): void {
+  const text = statusPillText(cleanStatuses(token.statuses));
+  if (!text) return;
+  if (compact) {
+    node.add(
+      new Konva.Circle({
+        x: size - INSET - 4,
+        y: INSET + 4,
+        radius: 11,
+        fill: STATUS_COLOR,
+        stroke: STATUS_TEXT,
+        strokeWidth: 3,
+        listening: false,
+      }),
+    );
+    return;
+  }
+  const label = new Konva.Text({
+    text,
+    fontSize: 11,
+    fontStyle: 'bold',
+    padding: 3,
+    fill: STATUS_TEXT,
+  });
+  const width = label.width();
+  const height = label.height();
+  const pill = new Konva.Group({ x: (size - width) / 2, y: -height / 2 + 1, listening: false });
+  pill.add(
+    new Konva.Rect({
+      width,
+      height,
+      fill: STATUS_COLOR,
+      cornerRadius: height / 2,
+      stroke: STATUS_TEXT,
+      strokeWidth: 1,
+      shadowColor: '#000',
+      shadowOpacity: 0.3,
+      shadowBlur: 3,
+    }),
+    label,
+  );
+  node.add(pill);
 }
 
 /* ---------- image cache ---------- */

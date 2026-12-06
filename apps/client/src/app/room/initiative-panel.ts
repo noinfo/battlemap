@@ -1,6 +1,7 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 import { Component, input, output, signal } from '@angular/core';
 import type { InitiativeRow, RoomConnection } from '../core/room-connection';
+import { cleanStatuses } from '@battlemap/shared';
 import { UI } from '../ui';
 
 /**
@@ -66,6 +67,9 @@ import { UI } from '../ui';
                   ></span>
                 }
                 <span class="name">{{ row.name }}</span>
+                @if (statusText(row); as statuses) {
+                  <span class="statuses" [title]="'Status: ' + statuses">{{ statuses }}</span>
+                }
                 @if (row.entry.id === connection().currentTurnId()) {
                   <app-badge tone="highlight" class="turn-badge">Turn</app-badge>
                 }
@@ -167,6 +171,11 @@ export class InitiativePanel {
   readonly cleared = output<void>();
 
   readonly selectedToken = signal('');
+
+  /** A token's statuses next to its name (D21). */
+  statusText(row: InitiativeRow): string {
+    return cleanStatuses(row.token?.statuses).join(', ');
+  }
 
   drop(event: CdkDragDrop<InitiativeRow[]>): void {
     this.connection().moveInitiativeEntry(event.previousIndex, event.currentIndex);

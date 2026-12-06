@@ -14,6 +14,7 @@ import { PLAYER_COLORS } from '../core/identity.service';
 import { initials, type RoomConnection } from '../core/room-connection';
 import { UI } from '../ui';
 import { ImageCropper } from './image-cropper';
+import { TokenStatuses } from './token-statuses';
 import { textColorOn } from '../ui/colors';
 import type { CropRect } from '../core/api';
 
@@ -25,7 +26,7 @@ const NOBODY = '';
  */
 @Component({
   selector: 'app-token-panel',
-  imports: [UI, ImageCropper],
+  imports: [UI, ImageCropper, TokenStatuses],
   template: `
     <app-panel
       [heading]="isNew() ? 'Add a token' : readOnly() ? 'Token' : 'Edit token'"
@@ -37,9 +38,14 @@ const NOBODY = '';
           This is <strong>{{ ownerName() ?? 'the GM' }}</strong>’s token{{
             token()?.name ? ' “' + token()?.name + '”' : ''
           }}. Only {{ ownerName() ?? 'the GM' }} or the GM can change it – but you can still move it
-          on the map.
+          on the map and change its status.
         </p>
-      } @else {
+      }
+      <!-- Statuses apply right away for everyone (D21): outside the form, which waits for Save. -->
+      @if (token(); as t) {
+        <app-token-statuses class="statuses" [connection]="connection()" [token]="t" />
+      }
+      @if (!readOnly()) {
         <form (submit)="$event.preventDefault(); save()">
           <div
             class="preview"

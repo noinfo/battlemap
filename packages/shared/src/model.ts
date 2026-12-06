@@ -91,6 +91,8 @@ export interface Token {
   /** Optional name plate. */
   name?: string;
   showNamePlate?: boolean;
+  /** Free-text statuses such as "Prone" (D21), cleaned with `cleanStatuses`. */
+  statuses?: string[];
 }
 
 export type StrokeShape = 'free' | 'line' | 'rect' | 'ellipse' | 'text';

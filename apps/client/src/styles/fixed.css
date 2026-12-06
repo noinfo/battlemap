@@ -7,6 +7,10 @@
   --owner-mine: #1f9d3a;
   --owner-other: #d32f2f;
 
+  /* Token statuses (D21): the pill on the map and the chips in the panel – the same colour. */
+  --status: #6a3fb5;
+  --status-text: #ffffff;
+
   /* Transparency checkerboard ("no colour" tokens and swatches). */
   --checker-light: #ffffff;
   --checker-dark: #d8d8d8;

@@ -363,7 +363,7 @@ same personal link again.
     removed; the others still had it in their local list. Now a device also drops local rooms it joined as this
     person (player id = person id) that are missing from the person's server list. Rooms joined before invites stay.
 
-## D21 – Token statuses: free-text labels as a pill on the token (2026-12-06, planned)
+## D21 – Token statuses: free-text labels as a pill on the token (2026-12-06, implemented)
 
 The group wants to mark states like prone, sleeping or flying on tokens. Rules-light: **free text only**, no
 predefined conditions with rules, no durations or round counters, no icons per status, no GM-only secret statuses.
@@ -381,3 +381,14 @@ predefined conditions with rules, no durations or round counters, no icons per s
   statuses first, then a few common ones. Free text stays, but the usual case is one tap.
 - **Who:** everyone, with the usual non-blocking ownership warning (D1); undo covers mistakes.
 - **Initiative list:** shows statuses next to the name (most useful in combat).
+- **As built (2026-12-06, T2.7):**
+  - `packages/shared/src/statuses.ts`: `cleanStatuses` (used on write, on render and in the initiative list, since any
+    client can write the document), `statusSuggestions` (room's statuses by how often they're used, then the common
+    ones), `statusPillText`. `RoomConnection.setTokenStatuses` writes through `updateToken`, so it is undoable.
+  - Token panel: `room/token-statuses.ts` sits above the form, outside it, because statuses apply right away while
+    the rest of the form waits for Save. It shows for other people's tokens too; the read-only hint says so.
+  - Colour `#6a3fb5` (white text 7.0:1): `--status` / `--status-text` in `styles/fixed.css` for the panel and the
+    initiative list, the same value in `token-render.ts` for the map. Fixed, not themed: like the ownership
+    colours, it is a meaning on the map.
+  - The board switches to the dot below 60 % zoom (a computed signal, so tokens re-render only when crossing it).
+  - Duplicating a token copies its statuses.

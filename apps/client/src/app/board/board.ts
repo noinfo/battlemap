@@ -446,6 +446,7 @@ export class Board {
       const selected = this.selectedTokenId();
       this.connection().currentTurnTokenId();
       this.fogHiddenTokens();
+      this.compactStatus();
       if (this.ready()) untracked(() => this.reconcileTokens(tokens, selected));
     });
 
@@ -482,6 +483,7 @@ export class Board {
         meId,
         selected: token.id === selectedId,
         hasTurn: token.id === turnTokenId,
+        compactStatus: this.compactStatus(),
         onImageLoaded: () =>
           this.reconcileTokens(this.connection().tokens(), this.selectedTokenId()),
       });
@@ -1266,6 +1268,8 @@ export class Board {
 
   /** Current zoom (1 = normal size), shown in the zoom control. */
   readonly zoom = signal(DEFAULT_ZOOM);
+  /** Below this zoom, token statuses shrink to a dot (re-renders tokens only when crossing it). */
+  private readonly compactStatus = computed(() => this.zoom() < 0.6);
   /** Running zoom animation (buttons, wheel steps, settling after a pinch). */
   private animation: { frame: number; zoom: number } | undefined;
   /** Two-finger gesture in progress: pans with the fingers, zooms once they spread or close. */
