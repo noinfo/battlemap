@@ -276,6 +276,7 @@ export class RoomPage implements OnDestroy {
    * without the invite gate (or offline).
    */
   private readonly person = signal<{ id: string; name: string } | null | undefined>(undefined);
+  private destroyed = false;
   /** False while finding out whether to rejoin, so the join form doesn't flash up. */
   readonly ready = signal(false);
 
@@ -338,6 +339,8 @@ export class RoomPage implements OnDestroy {
       // never take it over, or that person's tokens would move to this one.
       const mine = known && (known.id === person.id || !known.personName) ? known : undefined;
       const visit = (await this.api.myRooms())?.find((r) => r.roomId === roomId);
+      // Left the room (or opened another) while waiting: never connect in the background.
+      if (this.destroyed || roomId !== this.roomId()) return;
       if (visit?.gm) this.api.rememberGm(roomId);
       if (mine || visit) {
         // Name and colour come from the room's entry once connected; these are only a start.
@@ -587,6 +590,7 @@ export class RoomPage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     clearTimeout(this.toastTimer);
     this.connection()?.destroy();
   }

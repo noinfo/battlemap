@@ -38,6 +38,22 @@ test('an invite link opens a session; only hashes are stored', () => {
   assert.equal(new AuthStore(dir).resolve(cookie(joined.sessionId))?.person.name, 'Ana');
 });
 
+test('a restart with an unreadable people file keeps everyone signed in', () => {
+  const { dir, cli, tokenOf, cookie } = setup();
+  const store = new AuthStore(dir, 0);
+  const ana = store.join(tokenOf(cli('add', 'Ana')))!;
+  store.save();
+  const good = fs.readFileSync(peopleFile(dir), 'utf8');
+
+  fs.writeFileSync(peopleFile(dir), '{ "people": [ broken');
+  const restarted = new AuthStore(dir);
+  assert.equal(restarted.resolve(cookie(ana.sessionId)), undefined, 'nobody gets in meanwhile');
+  restarted.save(); // e.g. on shutdown
+
+  fs.writeFileSync(peopleFile(dir), good);
+  assert.equal(new AuthStore(dir).resolve(cookie(ana.sessionId))?.person.name, 'Ana');
+});
+
 test('each person keeps one room list, most recent first, across restarts', () => {
   const { dir, cli, tokenOf } = setup();
   const store = new AuthStore(dir, 0);

@@ -106,6 +106,8 @@ export function sessionIdFromCookie(header: string | undefined): string | undefi
   return undefined;
 }
 
+const expired = (session: Session): boolean => Date.now() - session.lastSeenAt > SESSION_MAX_AGE_MS;
+
 export interface Resolved {
   person: Person;
   session: Session;
@@ -159,7 +161,7 @@ export class AuthStore {
   }
 
   private isValid(session: Session | undefined): Person | undefined {
-    if (!session || Date.now() - session.lastSeenAt > SESSION_MAX_AGE_MS) return undefined;
+    if (!session || expired(session)) return undefined;
     const person = this.findPerson(session.personId);
     if (!person || person.revoked || session.createdAt < person.sessionsValidAfter)
       return undefined;
@@ -257,12 +259,17 @@ export class AuthStore {
     this.saveTimer.unref();
   }
 
-  /** Writes sessions.json and rooms.json now, dropping sessions that can never count again. */
+  /**
+   * Writes sessions.json and rooms.json now, dropping sessions that can never count again. A session
+   * whose person isn't in the list is kept: people.json may just be unreadable right now.
+   */
   save(): void {
     clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
     for (const [hash, session] of this.sessions) {
-      if (!this.isValid(session)) this.sessions.delete(hash);
+      if (!this.isValid(session) && (this.findPerson(session.personId) || expired(session))) {
+        this.sessions.delete(hash);
+      }
     }
     try {
       writeJsonAtomic(sessionsFile(this.dataDir), { sessions: [...this.sessions.values()] });

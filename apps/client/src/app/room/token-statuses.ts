@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, linkedSignal } from '@angular/core';
 import {
   cleanStatuses,
   MAX_STATUSES,
@@ -81,7 +81,8 @@ export class TokenStatuses {
 
   readonly max = MAX_STATUSES;
   readonly maxLength = STATUS_MAX_LENGTH;
-  readonly draft = signal('');
+  /** Cleared when the panel switches to another token, so text never lands on the wrong one. */
+  readonly draft = linkedSignal({ source: () => this.token().id, computation: () => '' });
   readonly statuses = computed(() => cleanStatuses(this.token().statuses));
   /** The room's statuses first, then common ones; few enough to fit in two rows. */
   readonly suggestions = computed(() =>

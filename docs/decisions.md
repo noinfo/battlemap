@@ -362,6 +362,11 @@ same personal link again.
   - **Removing a room on all devices.** The start page dropped a removed room only on the device where it was
     removed; the others still had it in their local list. Now a device also drops local rooms it joined as this
     person (player id = person id) that are missing from the person's server list. Rooms joined before invites stay.
+- **Fixes (2026-12-06, audit):**
+  - Saving sessions keeps those whose person isn't in the list: after a restart with an unreadable `people.json`,
+    every session would otherwise have been deleted on the next save (at the latest on shutdown).
+  - The room page doesn't connect any more if it was left (or switched rooms) while asking for the room list –
+    otherwise a hidden connection stayed open and the person showed as online there.
 
 ## D21 – Token statuses: free-text labels as a pill on the token (2026-12-06, implemented)
 
