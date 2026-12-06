@@ -107,6 +107,17 @@ any prompt.
    - Optional **name plate** on any token (toggle per token).
    - **Duplicate** (token panel): copies a token next to the original with the next free number – Rat → Rat 1 → Rat 2 (initials R1, R2). The copy is selected, so pressing Duplicate again continues the series. Same owner, size, colour and picture.
    - **Ownership outline** (only while a token is picked up / being dragged, as a subtle hint): green = your token, red dashed = someone else's. At rest all tokens have a plain white outline. Explained in the hint bar.
+   - **Status** (planned, D21): short free-text labels such as "Prone", "Sleeping" or "Flying" – reminders only, no
+     rules behind them.
+     - Shown as a small pill on the token's top edge (the name plate sits at the bottom), in one status colour for all
+       statuses with white text. Several statuses: the first plus a count (`Prone +2`); far zoomed out only a dot.
+       No extra border: a dashed outline already means "someone else's token" while dragging.
+     - Added and removed in the token panel's **Status** section: current statuses as chips with ×, plus an
+       "Add status" field. When it is empty it offers one-tap suggestions: statuses already used in this room first,
+       then a few common ones (Prone, Unconscious, Flying, Invisible, Concentrating).
+     - Anyone can change statuses (advisory ownership warning as for moving), undoable. At most 5 per token, 24
+       characters each.
+     - The initiative list shows a token's statuses next to its name.
 5. **Fog of war**: a solid-colour overlay. The GM sees it translucent and players see it opaque. There is no
    line-of-sight logic.
    - Per scene. **Maps with something to hide start covered**: a map gets fog by itself when it gets its picture
@@ -168,6 +179,7 @@ any prompt.
   entries of deleted tokens disappear automatically.
 - "Start" / "Next turn" / "Previous" walk through the list; wrapping around counts the round.
 - The token whose turn it is gets a gold ring on the map.
+- Planned (D21): a token's statuses show next to its name.
 - **Everyone can edit it** (the GM sometimes delegates initiative to a player). All changes are undoable.
 - Planned: "Next turn" also clears the previous movement paths (T2.4).
 
@@ -211,7 +223,7 @@ any prompt.
 
 ## Explicitly out of scope (for now)
 
-Rules automation, HP/conditions, character sheets, line of sight / dynamic lighting, audio/video, passwords or email sign-in, per-player scene browsing.
+Rules automation, HP, conditions with rules (statuses are free-text reminders only, D21), character sheets, line of sight / dynamic lighting, audio/video, passwords or email sign-in, per-player scene browsing.
 
 ## Open questions
 

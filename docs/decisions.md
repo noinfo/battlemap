@@ -362,3 +362,22 @@ same personal link again.
   - **Removing a room on all devices.** The start page dropped a removed room only on the device where it was
     removed; the others still had it in their local list. Now a device also drops local rooms it joined as this
     person (player id = person id) that are missing from the person's server list. Rooms joined before invites stay.
+
+## D21 – Token statuses: free-text labels as a pill on the token (2026-12-06, planned)
+
+The group wants to mark states like prone, sleeping or flying on tokens. Rules-light: **free text only**, no
+predefined conditions with rules, no durations or round counters, no icons per status, no GM-only secret statuses.
+
+- **Data:** `statuses?: string[]` on the token (in the Yjs document, synced and undoable like other token edits).
+  At most 5 per token, each trimmed to 24 characters; empty and duplicate entries (ignoring case) are dropped.
+- **Look: a pill on the token, not a border.** The first idea was a dotted border in one status colour plus text
+  near the token in the same colour. Rejected: a dashed outline already means "someone else's token" while dragging
+  (T1.11), and a border needs the reader to find the matching text. A pill reading `Prone` on the token's top edge is
+  its own explanation. One colour for all statuses (a new theme token, white text, AA contrast on any map, D18).
+  Several statuses show as `Prone +2`; far zoomed out only a dot so the map stays readable.
+- **Editing in the token panel, not a floating button on the map.** Tapping a token already opens its panel (bottom
+  sheet on phones); a "+" next to the selected token would be a new kind of control, small on phones and in the way
+  of dragging. The panel's Status section has chips with × and an "Add status" field with suggestions: this room's
+  statuses first, then a few common ones. Free text stays, but the usual case is one tap.
+- **Who:** everyone, with the usual non-blocking ownership warning (D1); undo covers mistakes.
+- **Initiative list:** shows statuses next to the name (most useful in combat).
