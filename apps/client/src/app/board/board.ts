@@ -169,6 +169,8 @@ export class Board {
   readonly fogAsPlayer = input(false);
   /** Emitted after moving a token that belongs to someone else (advisory ownership). */
   readonly movedOthersToken = output<{ ownerName: string | undefined }>();
+  /** Emitted when a player tries to grab a token that is completely under the fog. */
+  readonly grabbedUnderFog = output<void>();
 
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>('container');
   private readonly textEditor = viewChild.required<ElementRef<HTMLTextAreaElement>>('textEditor');
@@ -534,6 +536,18 @@ export class Board {
     node.on('mouseleave', () => (this.stage.container().style.cursor = ''));
 
     node.on('dragstart', () => {
+      // Players can't grab tokens completely under the fog (not even their own).
+      const conn = this.connection();
+      const current = node.getAttr('token') as Token;
+      if (
+        !conn.isGm() &&
+        conn.fogEnabled() &&
+        !tokenRevealed(current, fogChecker(conn.fog()), CELL)
+      ) {
+        node.stopDrag();
+        this.grabbedUnderFog.emit();
+        return;
+      }
       this.localDragId = token.id;
       node.moveToTop();
       this.stage.container().style.cursor = 'grabbing';
@@ -550,6 +564,7 @@ export class Board {
     node.on('dragend', () => {
       setTokenActive(node, meId(), false);
       const current = node.getAttr('token') as Token;
+      if (this.localDragId !== current.id) return; // refused in dragstart (under the fog)
       if (this.cancellingDrag) {
         // A second finger turned this into a pinch: the token goes back, nothing is saved.
         this.connection().setDrag(null);

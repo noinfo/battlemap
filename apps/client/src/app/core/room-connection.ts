@@ -24,6 +24,7 @@ import {
   type FogMark,
   type FogMode,
   type FogShape,
+  fogChecker,
   sanitizeFogMark,
   sortFogMarks,
 } from '@battlemap/shared';
@@ -419,13 +420,25 @@ export class RoomConnection {
     }
   }
 
-  /** Creates a token on the first free square that fits it. */
+  /**
+   * Creates a token on the first free square that fits it. Players under fog get the first
+   * free revealed spot (centre not covered), so they can see and move their new token.
+   */
   createToken(draft: Omit<Token, 'id' | 'col' | 'row'>): Token {
+    const size = draft.size;
+    let cell: { col: number; row: number } | undefined;
+    if (!this.isGm() && this.fogEnabled()) {
+      const covered = fogChecker(this.fog());
+      cell = this.firstFreeCell(
+        size,
+        (col, row) => !covered((col + size / 2) * CELL, (row + size / 2) * CELL),
+      );
+    }
     const token: Token = {
       ...draft,
       id: randomId(),
       sceneId: this.viewSceneId(),
-      ...this.firstFreeCell(draft.size),
+      ...(cell ?? this.firstFreeCell(size) ?? { col: 0, row: 0 }),
     };
     this.doc.transact(() => this.tokensMap.set(token.id, token));
     return token;
@@ -520,19 +533,25 @@ export class RoomConnection {
       }
       if (best) return { col: best.col, row: best.row };
     }
-    return this.firstFreeCell(origin.size);
+    return this.firstFreeCell(origin.size) ?? { col: 0, row: 0 };
   }
 
-  /** Top-left-most position where a token of this size fits without overlapping (row by row). */
-  private firstFreeCell(size = 1): { col: number; row: number } {
+  /**
+   * Top-left-most position where a token of this size fits without overlapping (row by row).
+   * Only spots passing `allowed` count; undefined if there is none.
+   */
+  private firstFreeCell(
+    size: number,
+    allowed: (col: number, row: number) => boolean = () => true,
+  ): { col: number; row: number } | undefined {
     const fits = this.fitChecker(size);
     const grid = this.grid();
     for (let row = 0; row <= grid.rows - size; row++) {
       for (let col = 0; col <= grid.cols - size; col++) {
-        if (fits(col, row)) return { col, row };
+        if (fits(col, row) && allowed(col, row)) return { col, row };
       }
     }
-    return { col: 0, row: 0 };
+    return undefined;
   }
 
   /** Tokens that would end up (partly) outside a map of the given size. */

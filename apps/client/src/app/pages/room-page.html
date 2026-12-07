@@ -460,6 +460,9 @@
           [selectedTokenId]="selectedTokenId()"
           (selectedTokenIdChange)="onTokenSelected($event)"
           (movedOthersToken)="movedOthersToken($event.ownerName)"
+          (grabbedUnderFog)="
+            showToast({ message: 'This token is under the fog. Ask the GM to reveal that spot.' })
+          "
         />
       </div>
 

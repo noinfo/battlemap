@@ -135,6 +135,9 @@ any prompt.
    - **See as players**: the GM sees solid fog and hidden tokens exactly like the players.
    - **Tokens (and their name plates) under the fog are hidden from players**: a token stays visible if any part of
      it is revealed. Players always see their own tokens.
+   - **Players and the fog:** a token a player adds goes to the first free spot that is revealed (if any; otherwise the
+     usual first free spot). Players can't grab tokens that are completely under the fog, not even their own; a toast
+     explains why. The GM can.
 6. **Drawing (above fog)**: everyone draws here (see D11):
    - Shapes: freehand, straight line, rectangle, circle (dragged from the centre). Rectangles and circles can be outline only or filled (see-through, so tokens and the grid stay visible).
    - **Text:** tap the map to write (Enter finishes, Shift+Enter = new line, Esc cancels); tap a text to change it
