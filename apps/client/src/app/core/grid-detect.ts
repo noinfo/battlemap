@@ -17,8 +17,10 @@ export interface DetectedGrid {
 const ANALYSIS_MAX_SIDE = 2048;
 /** Smallest square searched for, in analysis pixels. */
 const MIN_PERIOD = 6;
-/** How regular the peaks must be (autocorrelation, 0–1) to count as a grid. */
+/** How regular the peaks must be (autocorrelation, 0–1) to count as a grid right away. */
 const MIN_STRENGTH = 0.4;
+/** Weaker peaks count if they repeat this strongly at one, two and three squares. */
+const MIN_REPEAT_STRENGTH = 0.2;
 /** A shorter spacing wins if it scores at least this share of the best one. */
 const SHORTER_SPACING_SHARE = 0.6;
 /** Horizontal and vertical spacing must be at least this close (squares, not rectangles). */
@@ -107,7 +109,8 @@ function peaksOnly(profile: Float32Array, radius = 7): Float32Array {
 
 /**
  * The spacing of regular peaks: the shortest lag with (nearly) the strongest autocorrelation,
- * so twice the square size never wins over the square itself. Then refined to sub-pixels.
+ * so twice the square size never wins over the square itself. If nothing is strong enough, the
+ * same among lags that repeat at one, two and three squares. Then refined to sub-pixels.
  */
 function period(s: Float32Array): { period: number } | undefined {
   const n = s.length;
@@ -131,9 +134,21 @@ function period(s: Float32Array): { period: number } | undefined {
     if (ac[lag]! >= ac[lag - 1]! && ac[lag]! > ac[lag + 1]!) peaks.push(lag);
   }
   const best = Math.max(0, ...peaks.map((lag) => ac[lag]!));
-  if (best < MIN_STRENGTH) return undefined;
   // Every n-th line drawn thicker makes n squares score higher: the square still wins if close.
-  const lag = peaks.find((l) => ac[l]! >= SHORTER_SPACING_SHARE * best)!;
+  // A grid drawn only on the floors (walls, frame and legend around it) scores lower, but the
+  // same at one, two and three squares: that regularity counts too.
+  const repeats = (l: number, min: number) => [1, 2, 3].every((k) => near(ac, k * l) >= min);
+  let lag: number | undefined;
+  if (best >= MIN_STRENGTH) {
+    lag = peaks.find((l) => ac[l]! >= SHORTER_SPACING_SHARE * best);
+  } else {
+    const top = Math.max(
+      0,
+      ...peaks.filter((l) => repeats(l, MIN_REPEAT_STRENGTH)).map((l) => ac[l]!),
+    );
+    if (top > 0) lag = peaks.find((l) => repeats(l, SHORTER_SPACING_SHARE * top));
+  }
+  if (lag === undefined) return undefined;
   // Sub-pixel: the spacing whose evenly spaced comb collects the most peak height.
   let bestPeriod = lag;
   let bestScore = -1;
@@ -142,6 +157,11 @@ function period(s: Float32Array): { period: number } | undefined {
     if (score > bestScore) [bestScore, bestPeriod] = [score, p];
   }
   return { period: bestPeriod };
+}
+
+/** The strongest autocorrelation within one pixel of a lag (multiples drift by rounding). */
+function near(ac: Float32Array, lag: number): number {
+  return Math.max(ac[lag - 1] ?? 0, ac[lag] ?? 0, ac[lag + 1] ?? 0);
 }
 
 /** Where the first line of a comb with this spacing sits (0 … period). */

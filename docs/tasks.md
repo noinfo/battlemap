@@ -64,6 +64,7 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 - [x] T1.7c _(added 2026-12-05)_ "Line up automatically": finds the picture's own squares (spacing and first line)
       and moves/scales the picture onto the grid; runs after choosing a new picture too, undoable. Checked on synthetic
       maps (unit tests, real browser) and on 202 small free maps; still to check with the group's real maps.
+      2026-12-07: also finds faint grids drawn only on the floors, with walls and a frame around them (D13).
 - [x] T1.8a Grid coordinates on the edges + subtle label in every square
 - [x] T1.8c _(added)_ Readable square labels over map pictures: white letters on small dark see-through pills, independent of faint grid lines
 - [ ] T1.8b _(later)_ Coordinate display modes (edges / every square / off) as a setting

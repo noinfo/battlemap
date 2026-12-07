@@ -113,6 +113,10 @@ same risk, and building Angular on a shared host is heavy anyway.
   scores at least 60 % of the best, so thicker lines every few squares don't win), refined to sub-pixels with an even
   comb, which also gives the first line. Only a grid with the same spacing across and down (±4 %) counts: floor tiles
   and wall blocks rarely agree that well. A wrong result is one Undo away, and the manual tools stay for fine-tuning.
+  - 2026-12-07: maps whose faint grid is only drawn on the floors (heavy walls, a frame and a legend around it, e.g.
+    the Redbrand Hideout) scored below the 0.4 threshold. Fallback when nothing reaches it: a spacing counts if it
+    scores at least 0.2 at one, two and three squares, again the shortest one close to the best (60 %). Checked on
+    that map (lines land on the drawn grid) and on 60 random pictures with walls (no false grid).
 - Map pictures are compressed in the browser until they're below ~950 KB (WebP, JPEG fallback), so a web-server upload
   limit (nginx defaults to 1 MB) can't get in the way. The server limit is 10 MB.
 

@@ -56,6 +56,60 @@ describe('gridInGray', () => {
     expect(Math.abs(found!.offsetX - 5.5)).toBeLessThan(0.75);
   });
 
+  it('finds a faint grid drawn only inside the map, with heavy walls and a frame around it', () => {
+    const w = 900;
+    const h = 640;
+    const gray = picture(w, h);
+    const rnd = random(7);
+    // Thin lines only in the inner area.
+    for (let y = 80; y < h - 80; y++) {
+      for (let x = 90; x < w - 90; x++) {
+        if ((x - 11) % 30 === 0 || (y - 7) % 30 === 0) gray[y * w + x]! -= 70;
+      }
+    }
+    // Thick black walls at random places and a frame around the picture.
+    const block = (x0: number, y0: number, bw: number, bh: number) => {
+      for (let y = y0; y < Math.min(h, y0 + bh); y++)
+        gray.fill(0, y * w + x0, y * w + Math.min(w, x0 + bw));
+    };
+    for (let i = 0; i < 40; i++) {
+      const long = 40 + rnd() * 200;
+      const thick = 6 + rnd() * 10;
+      const x = Math.floor(rnd() * w);
+      const y = Math.floor(rnd() * h);
+      if (i % 2) block(x, y, Math.round(long), Math.round(thick));
+      else block(x, y, Math.round(thick), Math.round(long));
+    }
+    for (const at of [20, 24]) {
+      block(at, at, w - 2 * at, 2);
+      block(at, h - at, w - 2 * at, 2);
+      block(at, at, 2, h - 2 * at);
+      block(w - at, at, 2, h - 2 * at);
+    }
+    const found = gridInGray(gray, w, h);
+    expect(found).toBeDefined();
+    expect(Math.abs(found!.cell - 30)).toBeLessThan(0.2);
+    expect(Math.abs((found!.offsetX % 30) - 11.5)).toBeLessThan(1);
+    expect(Math.abs((found!.offsetY % 30) - 7.5)).toBeLessThan(1);
+  });
+
+  it('takes the square, not three, when a weak grid repeats more clearly at three squares', () => {
+    // Made from one row pattern used across and down, so both directions score the same: faint
+    // lines every 30 px plus short dark "walls" at random places, too weak for the first rule.
+    const n = 600;
+    const rnd = random(2);
+    const f = new Float32Array(n).map(() => rnd() * 4);
+    for (let i = 15; i < n; i += 30) f[i]! -= 30;
+    for (let k = 0; k < 20; k++) {
+      const start = Math.floor(rnd() * n);
+      const end = Math.min(n, start + 4 + Math.floor(rnd() * 12));
+      for (let i = start; i < end; i++) f[i]! -= 60;
+    }
+    const gray = new Float32Array(n * n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) gray[y * n + x] = 128 + f[x]! + f[y]!;
+    expect(gridInGray(gray, n, n)?.cell).toBeCloseTo(30, 0);
+  });
+
   it('finds nothing in a picture without squares', () => {
     expect(gridInGray(picture(700, 500), 700, 500)).toBeUndefined();
   });
