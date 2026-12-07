@@ -29,8 +29,13 @@ type Mode = 'loading' | 'claim' | 'login' | 'logged-in' | 'offline';
             You are the GM in this room. You can edit and delete every token, decide who a token
             belongs to, and clear all drawings.
           </p>
+          @if (error()) {
+            <p class="error" role="alert">{{ error() }}</p>
+          }
           <div class="ui-dialog__actions">
-            <button type="button" appButton (click)="logout()">Stop being GM</button>
+            <button type="button" appButton [disabled]="busy()" (click)="logout()">
+              Stop being GM
+            </button>
             <button type="button" appButton variant="primary" (click)="closed.emit()">Done</button>
           </div>
         }
@@ -176,8 +181,14 @@ export class GmDialog implements OnInit {
     }
   }
 
-  logout(): void {
-    this.api.forgetGm(this.roomId());
+  async logout(): Promise<void> {
+    this.busy.set(true);
+    const ok = await this.api.forgetGm(this.roomId());
+    this.busy.set(false);
+    if (!ok) {
+      this.error.set('The server can’t be reached right now. Please try again.');
+      return;
+    }
     this.gmChanged.emit(false);
     this.closed.emit();
   }

@@ -20,6 +20,7 @@
     "format:check": "prettier --check .",
     "test:sync": "node scripts/sync-smoke-test.mjs",
     "test:group": "node scripts/group-test.mjs",
+    "test:gm-devices": "node scripts/gm-devices-test.mjs",
     "screenshots:themes": "node scripts/theme-screenshots.mjs",
     "check:styles": "node scripts/check-styles.mjs",
     "check:themes": "node scripts/check-themes.mjs"

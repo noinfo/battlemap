@@ -371,6 +371,14 @@ same personal link again.
     every session would otherwise have been deleted on the next save (at the latest on shutdown).
   - The room page doesn't connect any more if it was left (or switched rooms) while asking for the room list –
     otherwise a hidden connection stayed open and the person showed as online there.
+- **Fix (2026-12-07):** a device that was already open when another device of the same person logged in as GM stayed
+  a player (GM badge in the list, but no GM tools and a "GM login" button): GM was only looked up when opening a
+  room, and stopping never reached other devices. With invite links the server is now the source of truth for GM,
+  both ways: when the room's presence shows another device of yours becoming GM or stopping, this device asks the
+  server and follows (presence alone can be faked); opening a room takes the server's answer, also when it is "not
+  GM" (a GM who logged in before the server remembered GM logs in once more); "Stop being GM" waits until the server
+  knows before telling the other devices, and if the server can't be reached, nothing changes and the dialog says so
+  (otherwise the GM role would come back by itself). Browser test: `npm run test:gm-devices`.
 
 ## D21 – Token statuses: free-text labels as a pill on the token (2026-12-06, implemented)
 

@@ -53,7 +53,8 @@ any prompt.
 - **Several devices at once** (e.g. laptop and phone in the same session) are normal. It is the same player
   everywhere: the same tokens, name and colour in each room, and the same rooms list on the start page. A rename on
   one device shows on the others right away. Undo stays per device. Logging in as GM once (with the room's GM
-  password) makes the person GM in that room on all their devices; "Stop being GM" ends it for new devices.
+  password) makes the person GM in that room on all their devices, also those already open; "Stop being GM" ends it
+  on all of them.
 - **The GM password per room stays** (D9). The invite only gets you through the front door.
 
 ## Managing invites (planned, D20)

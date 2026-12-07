@@ -324,6 +324,13 @@ export class RoomPage implements OnDestroy {
       }
     });
 
+    // Another of your devices became GM or stopped being GM while this one was open: ask the
+    // server and follow (D20). Only when that changes, not on every presence update.
+    effect(() => {
+      const conn = this.connection();
+      if (conn && this.otherDevicesGm()) untracked(() => void this.followGm(conn));
+    });
+
     // Rejoin automatically if this browser, or this person on any device, has been here (D3, D20).
     effect(() => {
       const roomId = this.roomId();
@@ -344,7 +351,8 @@ export class RoomPage implements OnDestroy {
       const visit = (await this.api.myRooms())?.find((r) => r.roomId === roomId);
       // Left the room (or opened another) while waiting: never connect in the background.
       if (this.destroyed || roomId !== this.roomId()) return;
-      if (visit?.gm) this.api.rememberGm(roomId);
+      // With invite links the server knows whether this person is GM; it wins over this device.
+      if (visit) this.api.rememberGm(roomId, !!visit.gm);
       if (mine || visit) {
         // Name and colour come from the room's entry once connected; these are only a start.
         const identity = this.identities.save(
@@ -482,6 +490,33 @@ export class RoomPage implements OnDestroy {
       message: withPicture
         ? 'New scene opened here – line the picture up with the grid. Players still see the live scene.'
         : 'New scene opened here. Players still see the live scene.',
+    });
+  }
+
+  /** GM state of this person's other open devices, e.g. "12:1,57:0"; empty without any. */
+  private readonly otherDevicesGm = computed(() => {
+    const conn = this.connection();
+    if (!this.person() || !conn) return '';
+    return conn
+      .peers()
+      .filter((p) => !p.isMe && p.user.id === conn.me.id)
+      .map((p) => `${p.clientId}:${p.isGm ? 1 : 0}`)
+      .sort()
+      .join();
+  });
+
+  /** Presence can be faked, so the server decides whether this person is GM (D20). */
+  private async followGm(conn: RoomConnection): Promise<void> {
+    const visit = (await this.api.myRooms())?.find((r) => r.roomId === conn.roomId);
+    if (!visit || this.connection() !== conn) return;
+    const isGm = !!visit.gm;
+    if (isGm === conn.isGm()) return;
+    this.api.rememberGm(conn.roomId, isGm);
+    conn.setGm(isGm);
+    this.showToast({
+      message: isGm
+        ? 'You are the GM here too (logged in on your other device).'
+        : 'You are no longer the GM (stopped on your other device).',
     });
   }
 

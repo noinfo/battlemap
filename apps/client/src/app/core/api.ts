@@ -99,20 +99,28 @@ export class ApiService {
     }
   }
 
-  /** GM on another of the person's devices (D20): GM here too. */
-  rememberGm(roomId: string): void {
-    rememberGm(roomId, true);
+  /** Remembers on this device what the server says about the person's GM role (D20). */
+  rememberGm(roomId: string, isGm = true): void {
+    rememberGm(roomId, isGm);
   }
 
-  /** Stops being GM here, and on the person's other devices (D20). */
-  forgetGm(roomId: string): void {
-    rememberGm(roomId, false);
+  /**
+   * Stops being GM here, and on the person's other devices (D20). False if the server didn't take
+   * it: then nothing changes, or the other devices (and this one when reopened) would make the
+   * person GM again.
+   */
+  async forgetGm(roomId: string): Promise<boolean> {
     const request: GmRequest = { action: 'leave' };
-    void fetch(`${API_PATH}/rooms/${roomId}/gm`, {
+    const ok = await fetch(`${API_PATH}/rooms/${roomId}/gm`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(request),
-    }).catch(() => undefined);
+    }).then(
+      (res) => res.ok,
+      () => false,
+    );
+    if (ok) rememberGm(roomId, false);
+    return ok;
   }
 
   /** Uploads a map picture for a scene background. */
