@@ -49,6 +49,15 @@
             }
             @if (player.user.id === conn.me.id) {
               (you)
+              <button
+                type="button"
+                class="edit-me"
+                title="Change your name and colour"
+                aria-label="Change your name and colour"
+                (click)="identityDialogOpen.set(true)"
+              >
+                <app-icon name="draw" />
+              </button>
             }
           </li>
         }
@@ -606,6 +615,9 @@
         (gmChanged)="onGmChanged(conn, $event)"
       />
     }
+    @if (identityDialogOpen()) {
+      <app-identity-dialog [connection]="conn" (closed)="identityDialogOpen.set(false)" />
+    }
   </div>
 } @else if (ready()) {
   <main class="center">
@@ -630,19 +642,12 @@
 
         <fieldset>
           <legend>Your colour</legend>
-          <div class="swatches">
-            @for (c of colors; track c) {
-              <button
-                type="button"
-                class="swatch"
-                [style.background]="c"
-                [class.selected]="c === color()"
-                [attr.aria-pressed]="c === color()"
-                [attr.aria-label]="'Colour ' + c"
-                (click)="color.set(c)"
-              ></button>
-            }
-          </div>
+          <app-color-picker
+            label="Your colour"
+            [colors]="colors"
+            [value]="color()"
+            (valueChange)="color.set($event)"
+          />
         </fieldset>
 
         <button type="submit" appButton variant="primary" [disabled]="!name().trim()">Join</button>

@@ -357,6 +357,18 @@ export class RoomConnection {
     this.registered = true;
   }
 
+  /**
+   * Your new name and colour for this room, written to the room's entry: everyone else and your
+   * other devices get it from there.
+   */
+  setMyIdentity(name: string, color: string): void {
+    const entry: PlayerIdentity = { ...this.me, name: name.trim().slice(0, 30), color };
+    this.doc.transact(() => this.playersMap.set(this.me.id, entry), SYSTEM_ORIGIN);
+    // Before the first sync the observer doesn't adopt yet; without this, registering would
+    // write the old name back.
+    this.adopt(entry);
+  }
+
   /** Takes name and colour from the room's entry (the person's name stays this device's). */
   private adopt(entry: PlayerIdentity | undefined): void {
     if (!entry || (entry.name === this.me.name && entry.color === this.me.color)) return;

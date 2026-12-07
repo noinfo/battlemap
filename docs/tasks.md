@@ -52,6 +52,7 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 
 - [x] T1.1 Rooms: create room, player link, GM password (first GM sets it, others log in; scrypt hash, rate-limited; remembered per device); players join with name and colour
 - [x] T1.1a _(added)_ Leave room button; recent rooms on the start page (rejoin as same player, remove from list)
+- [x] T1.1b _(added 2026-12-07)_ Change your own name and colour in a room (pencil next to your name in the player list); any colour via the system colour picker, also when joining
 - [x] T1.1b _(added)_ Room name when creating: editable suggestion with fantasy words that are easy to spell aloud (elf, dwarf, owlbear, bugbear, halfling …), "Other name" dice, live check whether the name is free (`GET /api/rooms/<room>`), checked again right before creating
 - [x] T1.2 Real-time sync + robust rejoin: identity in localStorage, y-websocket auto-reconnect with backoff plus immediate reconnect on tab focus / network back, offline edits merge in (covered by smoke test incl. server restart and group test incl. dropout)
 - [x] T1.3 Server-side persistence of rooms: one Yjs file per room, debounced atomic writes, flushed on shutdown (scenes live in the room document, so they are persisted too)

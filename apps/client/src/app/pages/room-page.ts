@@ -29,6 +29,7 @@ import { IdentityService, PLAYER_COLORS } from '../core/identity.service';
 import { lockPageScroll } from '../core/page-lock';
 import { type ConnectionOptions, RoomConnection } from '../core/room-connection';
 import { GmDialog } from '../room/gm-dialog';
+import { IdentityDialog } from '../room/identity-dialog';
 import { InitiativePanel } from '../room/initiative-panel';
 import { MapSetupPanel } from '../room/map-setup-panel';
 import { ScenesPanel } from '../room/scenes-panel';
@@ -97,6 +98,7 @@ const SHAPE_HINTS: Record<StrokeShape, string> = {
     RouterLink,
     TokenPanel,
     GmDialog,
+    IdentityDialog,
     MapSetupPanel,
     ScenesPanel,
     InitiativePanel,
@@ -260,6 +262,7 @@ export class RoomPage implements OnDestroy {
   );
 
   readonly gmDialogOpen = signal(false);
+  readonly identityDialogOpen = signal(false);
   /** GM side panels (right side, like the token panel – only one at a time). */
   readonly sidePanel = signal<'scenes' | 'setup' | null>(null);
   readonly initiativeOpen = signal(false);

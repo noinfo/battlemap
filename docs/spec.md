@@ -47,6 +47,9 @@ any prompt.
   keeps working. Other players are not affected either way.
 - **Name:** each person has a name (set with the invite). It is suggested the first time they join a room. In a room
   they may use another name (e.g. a character); the person's name is shown next to it ("Thorin (Ana)").
+- **Name and colour** are chosen when joining a room (8 colours or any colour with the system colour picker). The
+  pencil next to your own name in the player list changes them later ("Your name and colour"): everyone sees it right
+  away, also on your other devices.
 - **Several devices at once** (e.g. laptop and phone in the same session) are normal. It is the same player
   everywhere: the same tokens, name and colour in each room, and the same rooms list on the start page. A rename on
   one device shows on the others right away. Undo stays per device. Logging in as GM once (with the room's GM
