@@ -1,5 +1,5 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
-import { Component, input, output, signal } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import type { InitiativeRow, RoomConnection } from '../core/room-connection';
 import { cleanStatuses } from '@battlemap/shared';
 import { UI } from '../ui';
@@ -117,12 +117,20 @@ import { UI } from '../ui';
 
       <section class="add">
         <h3>Add</h3>
-        @if (connection().tokensNotInInitiative().length > 0) {
-          <button type="button" appButton (click)="connection().addAllTokensToInitiative()">
-            <app-icon name="plus" /> Add all tokens on the map ({{
-              connection().tokensNotInInitiative().length
-            }})
+        @if (choosable().length > 0) {
+          <button type="button" appButton [disabled]="!addAllIds().length" (click)="addAll()">
+            <app-icon name="plus" /> Add all tokens on the map ({{ addAllIds().length }})
           </button>
+          @if (connection().isGm() && hiddenCount() > 0) {
+            <label class="check">
+              <input
+                type="checkbox"
+                [checked]="includeHidden()"
+                (change)="includeHidden.set($any($event.target).checked)"
+              />
+              Also add tokens under the fog ({{ hiddenCount() }})
+            </label>
+          }
           <div class="row">
             <select
               #tokenSelect
@@ -131,8 +139,10 @@ import { UI } from '../ui';
               (change)="selectedToken.set(tokenSelect.value)"
             >
               <option value="">Choose a token…</option>
-              @for (t of connection().tokensNotInInitiative(); track t.id) {
-                <option [value]="t.id">{{ t.name || t.label }}</option>
+              @for (t of choosable(); track t.id) {
+                <option [value]="t.id">
+                  {{ t.name || t.label }}{{ hidden().has(t.id) ? ' (under the fog)' : '' }}
+                </option>
               }
             </select>
             <button
@@ -171,6 +181,27 @@ export class InitiativePanel {
   readonly cleared = output<void>();
 
   readonly selectedToken = signal('');
+  /** GM choice: "Add all" also takes tokens the players can't see. Off by default. */
+  readonly includeHidden = signal(false);
+
+  readonly hidden = computed(() => this.connection().tokensUnderFog());
+  /** Players only get tokens they can see; the GM gets all, those under the fog marked. */
+  readonly choosable = computed(() => {
+    const all = this.connection().tokensNotInInitiative();
+    return this.connection().isGm() ? all : all.filter((t) => !this.hidden().has(t.id));
+  });
+  readonly hiddenCount = computed(
+    () => this.choosable().filter((t) => this.hidden().has(t.id)).length,
+  );
+  readonly addAllIds = computed(() =>
+    this.choosable()
+      .filter((t) => this.includeHidden() || !this.hidden().has(t.id))
+      .map((t) => t.id),
+  );
+
+  addAll(): void {
+    this.connection().addTokensToInitiative(this.addAllIds());
+  }
 
   /** A token's statuses next to its name (D21). */
   statusText(row: InitiativeRow): string {

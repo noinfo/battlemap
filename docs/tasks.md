@@ -89,6 +89,7 @@ Alongside: **iPads must work well** (T1.13) – check every new feature with tou
 - [ ] T2.6 _(later)_ Handouts: upload, reveal to all, viewer
 - [x] T2.7 Token statuses (D21): `statuses?: string[]` on the token (max 5 × 24 chars, sanitised); pill on the token's top edge in one status colour (new theme token, all looks AA), `Prone +2` for several, a dot when far zoomed out; token panel "Status" section with removable chips, "Add status" field and one-tap suggestions (room's statuses first, then common ones); ownership warning + undo; statuses next to the name in the initiative list; tests for sanitising and suggestions
 - [x] T2.8 _(added)_ Earlier token pictures (D22): per-room list of uploaded token pictures (kept after tokens/scenes are deleted), "Earlier pictures…" dialog in the token panel, yours first, then other players'; GM pictures only for GMs; tests for the ordering and hiding
+- [x] T2.9 _(added)_ Initiative and fog: "Add all" and the player's token choice only offer tokens players can see; the GM chooses from all (hidden ones marked) and can tick "Also add tokens under the fog" (2026-12-07)
 
 ## Phase 3 – Phone controller _(later)_
 

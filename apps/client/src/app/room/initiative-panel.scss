@@ -172,3 +172,14 @@ li {
 .list.cdk-drop-list-dragging li:not(.cdk-drag-placeholder) {
   transition: transform 200ms ease;
 }
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+
+  input {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+}

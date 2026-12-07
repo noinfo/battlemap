@@ -272,15 +272,7 @@ export class Board {
    */
   private readonly fogHiddenTokens = computed(() => {
     const conn = this.connection();
-    if (!conn.fogEnabled() || (conn.isGm() && !this.fogAsPlayer())) return new Set<string>();
-    const covered = fogChecker(conn.fog());
-    const meId = conn.me.id;
-    return new Set(
-      conn
-        .tokens()
-        .filter((t) => t.ownerId !== meId && !tokenRevealed(t, covered, CELL))
-        .map((t) => t.id),
-    );
+    return conn.isGm() && !this.fogAsPlayer() ? new Set<string>() : conn.tokensUnderFog();
   });
 
   constructor() {

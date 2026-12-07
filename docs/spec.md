@@ -185,6 +185,9 @@ any prompt.
 - Reorder by drag & drop (grip handle, works with mouse and touch). Tap a name to give them the turn.
 - "Add all tokens on the map", add a single token, or add a free-text entry. Remove entries (the token stays on the map);
   entries of deleted tokens disappear automatically.
+- **Fog:** tokens completely under the fog are left out of "Add all" and can't be chosen by players (their own tokens
+  always can). The GM can choose every token (hidden ones marked "under the fog") and ticks "Also add tokens under the
+  fog" to add those with "Add all" too (off by default, not remembered).
 - "Start" / "Next turn" / "Previous" walk through the list; wrapping around counts the round.
 - The token whose turn it is gets a gold ring on the map.
 - A token's statuses show next to its name (D21), shortened with "…" when long.

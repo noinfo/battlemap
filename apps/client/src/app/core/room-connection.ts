@@ -26,6 +26,7 @@ import {
   type FogMode,
   type FogShape,
   fogChecker,
+  tokenRevealed,
   sanitizeFogMark,
   sortFogMarks,
 } from '@battlemap/shared';
@@ -178,6 +179,19 @@ export class RoomConnection {
       .sort((a, b) =>
         (a.name || a.label).localeCompare(b.name || b.label, undefined, { numeric: true }),
       );
+  });
+  /**
+   * Tokens on the shown map that players can't see: fog is on and no part is revealed.
+   * Your own tokens never count (players always see theirs).
+   */
+  readonly tokensUnderFog = computed(() => {
+    if (!this.fogEnabled()) return new Set<string>();
+    const covered = fogChecker(this.fog());
+    return new Set(
+      this.tokens()
+        .filter((t) => t.ownerId !== this.me.id && !tokenRevealed(t, covered, CELL))
+        .map((t) => t.id),
+    );
   });
   readonly canUndo = signal(false);
   readonly canRedo = signal(false);
@@ -622,10 +636,6 @@ export class RoomConnection {
     if (tokenIds.length === 0) return;
     const added = tokenIds.map((tokenId) => ({ id: randomId(), tokenId }));
     this.writeInitiative([...this.visibleEntries(), ...added]);
-  }
-
-  addAllTokensToInitiative(): void {
-    this.addTokensToInitiative(this.tokensNotInInitiative().map((t) => t.id));
   }
 
   addInitiativeLabel(label: string): void {
