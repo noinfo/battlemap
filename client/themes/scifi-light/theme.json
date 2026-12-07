@@ -1,0 +1,12 @@
+{
+  "name": "Sci-fi",
+  "description": "Clean bridge consoles: cool greys, teal and squared lettering.",
+  "scheme": "light",
+  "order": 5,
+  "preview": {
+    "background": "#e6edf2",
+    "surface": "#f7fafc",
+    "accent": "#00708b",
+    "text": "#0f2230"
+  }
+}

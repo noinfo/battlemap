@@ -1,0 +1,57 @@
+/* Paper dark – the plain default look in dark colours, no decoration (D18). */
+:root[data-theme='paper-dark'] {
+  color-scheme: dark;
+
+  --app-bg: #1b1d21;
+  --surface: #25282d;
+  --surface-alt: #2b2f35;
+  --surface-sunken: #202328;
+  --surface-translucent: rgba(37, 40, 45, 0.94);
+  --divider: #363a41;
+  --border-subtle: #3d424a;
+
+  --toolbar-bg: #25282d;
+
+  --text: #e8e6e3;
+  --text-muted: #b0b4ba;
+  --link: #9cc4ff;
+
+  --control-bg: #30343b;
+  --control-border: #7f8690;
+  --control-hover-bg: #3a3f47;
+  --field-bg: #1e2125;
+
+  --accent: #6aa5ff;
+  --on-accent: #0b1424;
+  --focus-ring: #9cc4ff;
+
+  --selected-bg: #1f3a66;
+  --selected-text: #d4e4ff;
+  --selected-border: #6aa5ff;
+
+  --highlight-bg: #45340f;
+  --highlight-text: #ffd98a;
+  --highlight-border: #d8a336;
+
+  --success-bg: #183a24;
+  --success-text: #96e3a8;
+
+  --danger: #ff8a80;
+  --on-danger: #2a0b08;
+
+  --info-bg: #2b5297;
+  --on-info: #ffffff;
+
+  --toast-bg: #e8e6e3;
+  --on-toast: #1b1d21;
+  --toast-action: #1d4fa8;
+
+  /* On dark surfaces the fog-coloured button would vanish – a light fog grey instead. */
+  --fog-ui-bg: #c9ced6;
+  --on-fog-ui: #15181c;
+
+  --backdrop: rgba(0, 0, 0, 0.6);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-panel: 0 0 10px rgba(0, 0, 0, 0.5);
+  --shadow-dialog: 0 8px 28px rgba(0, 0, 0, 0.6);
+}

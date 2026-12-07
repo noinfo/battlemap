@@ -1,0 +1,12 @@
+{
+  "name": "Sci-fi",
+  "description": "A starship console at night: deep navy, cyan and an amber terminal touch.",
+  "scheme": "dark",
+  "order": 6,
+  "preview": {
+    "background": "#0a141c",
+    "surface": "#0f1d28",
+    "accent": "#22d3ee",
+    "text": "#dcecf5"
+  }
+}

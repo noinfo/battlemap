@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-beasties-container>
+  <head>
+    <meta charset="utf-8">
+    <title>Battlemap</title>
+    <base href="/">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="icon" href="favicon.ico" sizes="any">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#24323f">
+    <script>
+      // Apply the look before anything is drawn (no flash of the wrong look): the one chosen on
+      // this device, otherwise Paper light or dark like the device. The stylesheet is written
+      // into the head so the browser waits for it. See D18 and theme.service.ts.
+      (function () {
+        var t;
+        try {
+          t = localStorage.getItem('battlemap:theme');
+        } catch (e) {}
+        try {
+          if (!t && window.matchMedia('(prefers-color-scheme: dark)').matches) t = 'paper-dark';
+          if (t && /^[a-z0-9-]{1,40}$/.test(t) && t !== 'paper-light') {
+            document.documentElement.setAttribute('data-theme', t);
+            document.write(
+              '<link rel="stylesheet" id="theme-css" href="themes/' + t + '/theme.css" />',
+            );
+          }
+        } catch (e) {}
+      })();
+    </script>
+  <style>:root{color-scheme:light;--app-bg:#f4f1ea;--surface:#ffffff;--surface-alt:#f8f6f1;--surface-sunken:#f7f6f2;--surface-translucent:rgba(255, 255, 255, .92);--divider:#ece8e0;--border-subtle:#e3dfd5;--toolbar-bg:var(--surface);--on-toolbar:var(--text);--on-toolbar-muted:var(--text-muted);--text:#222222;--text-muted:#5f5f5f;--link:#1d4fa8;--control-bg:#f7f7f7;--control-text:var(--text);--control-border:#868686;--control-hover-bg:#eeeeee;--field-bg:#ffffff;--disabled-opacity:.5;--accent:#2f6fdb;--on-accent:#ffffff;--focus-ring:#2f6fdb;--focus-ring-toolbar:var(--focus-ring);--selected-bg:#e3ecfd;--selected-text:#1d4fa8;--selected-border:#2f6fdb;--highlight-bg:#fff1d6;--highlight-text:#6b4500;--highlight-border:#b07c10;--success-bg:#dff3e0;--success-text:#23692a;--danger:#b3261e;--on-danger:#ffffff;--info-bg:#1d4fa8;--on-info:#ffffff;--toast-bg:#333333;--on-toast:#ffffff;--toast-action:#9cc2ff;--fog-ui-bg:#262b33;--on-fog-ui:#ffffff;--backdrop:rgba(0, 0, 0, .35);--shadow:0 1px 3px rgba(0, 0, 0, .15);--shadow-panel:0 0 8px rgba(0, 0, 0, .15);--shadow-dialog:0 6px 24px rgba(0, 0, 0, .3);--radius-control:8px;--radius-card:12px;--radius-sheet:14px;--radius-pill:999px;--control-border-width:1px;--font-ui:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;--font-heading:var(--font-ui);--font-label:var(--font-ui);--heading-weight:700;--label-weight:400;--label-case:none;--label-variant:normal;--label-spacing:normal;--heading-case:none;--heading-variant:normal;--heading-spacing:normal;--toolbar-texture:none}:root{--owner-mine:#1f9d3a;--owner-other:#d32f2f;--status:#6a3fb5;--status-text:#ffffff;--checker-light:#ffffff;--checker-dark:#d8d8d8;--crop-frame:#ffffff;--crop-outline:rgba(0, 0, 0, .5);--crop-dim:rgba(0, 0, 0, .5);--map-editor-bg:rgba(255, 255, 255, .85);--map-editor-border:#2f6fdb;--rainbow:conic-gradient(#ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);--swatch-inner-ring:#ffffff}*,*:before,*:after{box-sizing:border-box}html,body{margin:0;font-family:var(--font-ui);color:var(--text);background:var(--app-bg)}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}</style><link rel="stylesheet" href="styles-4XNMJPKH.css" media="print" data-beasties-media="all"><noscript><link rel="stylesheet" href="styles-4XNMJPKH.css"></noscript></head>
+  <body>
+    <app-root></app-root>
+  <script src="main-OQWDIZ2N.js" type="module"></script><script>document.querySelectorAll('link[data-beasties-media]').forEach(function(l){l.media=l.getAttribute('data-beasties-media');l.removeAttribute('data-beasties-media')})</script></body>
+</html>

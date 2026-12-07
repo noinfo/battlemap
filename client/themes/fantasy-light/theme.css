@@ -1,0 +1,103 @@
+/*
+ * Fantasy light – parchment panels, a dark wooden bar, oxblood and gold (based on the "Tavern"
+ * mockup, docs/mockups). Fonts: Literata (text) and Cinzel (headings), SIL Open Font License,
+ * see fonts/OFL-*.txt. D18.
+ */
+@font-face {
+  font-family: 'Literata';
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/literata-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Literata';
+  font-weight: 700;
+  font-display: swap;
+  src: url('fonts/literata-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Cinzel';
+  font-weight: 600;
+  font-display: swap;
+  src: url('fonts/cinzel-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Cinzel';
+  font-weight: 700;
+  font-display: swap;
+  src: url('fonts/cinzel-latin-700-normal.woff2') format('woff2');
+}
+
+:root[data-theme='fantasy-light'] {
+  color-scheme: light;
+
+  --app-bg: #eadcbe;
+  --surface: #f6eedb;
+  --surface-alt: #efe2c3;
+  --surface-sunken: #f1e6cd;
+  --surface-translucent: rgba(246, 238, 219, 0.95);
+  --divider: #d5c09a;
+  --border-subtle: #cdb68b;
+
+  --toolbar-bg: #3b2617;
+  --on-toolbar: #f6e7c6;
+  --on-toolbar-muted: #dcc7a2;
+
+  --text: #2b1d12;
+  --text-muted: #66503b;
+  --link: #7a2318;
+
+  --control-bg: #f3e4c1;
+  --control-text: #22140a;
+  --control-border: #8a6a43;
+  --control-hover-bg: #ead6ab;
+  --field-bg: #fbf6ea;
+
+  --accent: #8e2b1e;
+  --on-accent: #fff6e6;
+  --focus-ring: #8e2b1e;
+  --focus-ring-toolbar: #f2c35a;
+
+  --selected-bg: #8e2b1e;
+  --selected-text: #fff6e6;
+  --selected-border: #5c1a10;
+
+  --highlight-bg: #e2b955;
+  --highlight-text: #2e1d08;
+  --highlight-border: #7a5410;
+
+  --success-bg: #d3e4bf;
+  --success-text: #2c5419;
+
+  --danger: #9b2218;
+  --on-danger: #fff6e6;
+
+  --info-bg: #4a2e1a;
+  --on-info: #fbefd6;
+
+  --toast-bg: #3b2617;
+  --on-toast: #f6e7c6;
+  --toast-action: #f2c35a;
+
+  --shadow: 0 1px 3px rgba(59, 38, 23, 0.3);
+  --shadow-panel: 0 0 10px rgba(59, 38, 23, 0.3);
+  --shadow-dialog: 0 8px 28px rgba(40, 24, 12, 0.45);
+  --backdrop: rgba(30, 18, 8, 0.45);
+
+  --radius-control: 4px;
+  --radius-card: 8px;
+  --radius-sheet: 10px;
+
+  /* Readable serif for text; small caps for labels, Cinzel for headings only. */
+  --font-ui: 'Literata', Georgia, 'Times New Roman', serif;
+  --font-heading: 'Cinzel', 'Literata', Georgia, serif;
+  --font-label: var(--font-ui);
+  --label-variant: small-caps;
+  --label-spacing: 0.02em;
+  --heading-weight: 700;
+}
+
+/* A gold seam under the wooden bar. */
+:root[data-theme='fantasy-light'] .ui-toolbar--main {
+  border-bottom: 2px solid var(--highlight-border);
+}
