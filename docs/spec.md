@@ -105,6 +105,10 @@ any prompt.
    - **Colours:** 8 presets plus white, "no colour" (transparent – e.g. for pictures with a transparent background) and
      a custom colour picker. Light and transparent tokens get dark initials and a grey edge so they stay visible.
    - Optional **name plate** on any token (toggle per token).
+   - **Earlier pictures** (token panel, next to "Choose picture…"): a dialog with the token pictures uploaded in this
+     room before, also of deleted tokens and deleted scenes, so the group can take its tokens to the next map (D22).
+     "Yours" first (also pictures on your own tokens), then "From other players", each newest first. The GM's pictures (enemies,
+     surprises) are only offered to GMs; the GM sees everything. Tap a picture to use it; no new upload or crop.
    - **Duplicate** (token panel): copies a token next to the original with the next free number – Rat → Rat 1 → Rat 2 (initials R1, R2). The copy is selected, so pressing Duplicate again continues the series. Same owner, size, colour and picture.
    - **Ownership outline** (only while a token is picked up / being dragged, as a subtle hint): green = your token, red dashed = someone else's. At rest all tokens have a plain white outline. Explained in the hint bar.
    - **Status** (D21): short free-text labels such as "Prone", "Sleeping" or "Flying" – reminders only, no

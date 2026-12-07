@@ -11,6 +11,7 @@
  *                            default scene in rooms from before scenes)
  *   doc.getMap('initiative') → 'entries' → InitiativeEntry[], 'currentId' → string | null,
  *                              'round' → number
+ *   doc.getMap('pictures') → picture URL → TokenPicture (token pictures for reuse, D22)
  *
  * Awareness state (ephemeral, per connected client) → PresenceState
  */
@@ -26,6 +27,7 @@ export const DOC_KEYS = {
   initiative: 'initiative',
   scenes: 'scenes',
   fog: 'fog',
+  pictures: 'pictures',
 } as const;
 
 /**

@@ -8,7 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { TOKEN_SIZES, type Token } from '@battlemap/shared';
+import { pictureChoices, TOKEN_SIZES, type Token } from '@battlemap/shared';
 import { ApiService } from '../core/api';
 import { PLAYER_COLORS } from '../core/identity.service';
 import { initials, type RoomConnection } from '../core/room-connection';
@@ -94,6 +94,11 @@ const NOBODY = '';
                 <app-file-button accept="image/*" [busy]="uploading()" (chosen)="choose($event)">
                   {{ uploading() ? 'Uploading…' : image() ? 'Change picture…' : 'Choose picture…' }}
                 </app-file-button>
+                @if (hasEarlier()) {
+                  <button type="button" appButton (click)="pickingEarlier.set(true)">
+                    Earlier pictures…
+                  </button>
+                }
                 @if (image()) {
                   <button type="button" appButton (click)="image.set(undefined)">
                     Remove picture
@@ -105,6 +110,33 @@ const NOBODY = '';
               <p class="error" role="alert">{{ uploadError() }}</p>
             }
           </fieldset>
+          @if (pickingEarlier()) {
+            <app-dialog heading="Earlier pictures" (closed)="pickingEarlier.set(false)">
+              <p class="hint small">Pictures used in this room before. Tap one to use it.</p>
+              @for (group of earlierGroups(); track group.title) {
+                <h3 class="group">{{ group.title }}</h3>
+                <div class="pictures">
+                  @for (url of group.urls; track url) {
+                    <button
+                      type="button"
+                      class="picture"
+                      [attr.aria-pressed]="url === image()"
+                      title="Use this picture"
+                      (click)="image.set(url); pickingEarlier.set(false)"
+                    >
+                      <img [src]="url" alt="" loading="lazy" />
+                      @if (url === image()) {
+                        <app-icon name="check" class="chosen" />
+                      }
+                    </button>
+                  }
+                </div>
+              }
+              <div class="ui-dialog__actions">
+                <button type="button" appButton (click)="pickingEarlier.set(false)">Close</button>
+              </div>
+            </app-dialog>
+          }
 
           @if (!image()) {
             <label for="token-label">Initials</label>
@@ -239,6 +271,22 @@ export class TokenPanel {
   /** Picture waiting for the user to choose the visible part. */
   readonly pendingFile = signal<Blob | undefined>(undefined);
   readonly uploadError = signal('');
+  /** The "Earlier pictures" dialog is open (D22). */
+  readonly pickingEarlier = signal(false);
+  readonly earlierGroups = computed(() => {
+    const conn = this.connection();
+    const { mine, others } = pictureChoices(
+      conn.pictures(),
+      conn.allTokens(),
+      conn.me.id,
+      conn.isGm(),
+    );
+    return [
+      { title: 'Yours', urls: mine },
+      { title: conn.isGm() ? 'From everyone else' : 'From other players', urls: others },
+    ].filter((g) => g.urls.length);
+  });
+  readonly hasEarlier = computed(() => this.earlierGroups().length > 0);
 
   setName(value: string): void {
     this.name.set(value);
@@ -259,7 +307,9 @@ export class TokenPanel {
     this.pendingFile.set(undefined);
     this.uploading.set(true);
     try {
-      this.image.set(await this.api.uploadTokenImage(this.connection().roomId, file, crop));
+      const url = await this.api.uploadTokenImage(this.connection().roomId, file, crop);
+      this.image.set(url);
+      this.connection().rememberPicture(url);
     } catch {
       this.uploadError.set('That picture could not be used. Try a JPG or PNG photo.');
     } finally {

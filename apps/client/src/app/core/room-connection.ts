@@ -21,6 +21,7 @@ import {
   PING_DURATION_MS,
   type Stroke,
   type Token,
+  type TokenPicture,
   type FogMark,
   type FogMode,
   type FogShape,
@@ -80,6 +81,7 @@ export class RoomConnection {
   readonly initiativeMap = this.doc.getMap<unknown>(DOC_KEYS.initiative);
   readonly scenesMap = this.doc.getMap<Scene>(DOC_KEYS.scenes);
   readonly fogMap = this.doc.getMap<FogMark>(DOC_KEYS.fog);
+  readonly picturesMap = this.doc.getMap<TokenPicture>(DOC_KEYS.pictures);
   private readonly provider: WebsocketProvider;
   private readonly undoManager: Y.UndoManager;
 
@@ -92,6 +94,8 @@ export class RoomConnection {
   /** Fog marks of all scenes, oldest first. */
   readonly allFog = signal<FogMark[]>([]);
   readonly players = signal<PlayerIdentity[]>([]);
+  /** Token pictures uploaded in this room, by URL (D22). */
+  readonly pictures = signal<[string, TokenPicture][]>([]);
 
   /* ---------- scenes ---------- */
   private readonly storedScenes = signal<Scene[]>([]);
@@ -239,6 +243,9 @@ export class RoomConnection {
       if (this.registered) this.adopt(this.playersMap.get(this.me.id));
     });
     this.observeMap(this.scenesMap, (values) => this.storedScenes.set(values));
+    const updatePictures = () => this.pictures.set([...this.picturesMap.entries()]);
+    this.picturesMap.observe(updatePictures);
+    updatePictures();
     const updateSettings = () =>
       this.settings.set({
         legacyGrid: this.settingsMap.get('grid'),
@@ -456,6 +463,14 @@ export class RoomConnection {
       if (next[key] === undefined) delete next[key];
     }
     this.doc.transact(() => this.tokensMap.set(id, next));
+  }
+
+  /** Remembers an uploaded token picture for reuse (D22); not undone with the token edit. */
+  rememberPicture(url: string): void {
+    if (this.picturesMap.has(url)) return;
+    const picture: TokenPicture = { by: this.me.id, at: Date.now() };
+    if (this.isGm()) picture.gm = true;
+    this.doc.transact(() => this.picturesMap.set(url, picture), SYSTEM_ORIGIN);
   }
 
   /** A token's statuses (D21); undoable like every token edit. */

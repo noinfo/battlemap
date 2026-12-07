@@ -103,3 +103,52 @@ fieldset {
 .statuses {
   margin-bottom: 0.6rem;
 }
+
+// "Earlier pictures" dialog (D22): square thumbnails, the chosen one outlined and ticked.
+.group {
+  font-size: 1rem;
+  margin: 0.75rem 0 0.4rem;
+}
+
+.pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.picture {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid var(--control-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+  cursor: pointer;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  &[aria-pressed='true'] {
+    border: 3px solid var(--selected-border);
+    outline: 2px solid var(--selected-bg);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.chosen {
+  position: absolute;
+  right: 0.2rem;
+  bottom: 0.2rem;
+  border-radius: 50%;
+  background: var(--selected-bg);
+  color: var(--selected-text);
+}

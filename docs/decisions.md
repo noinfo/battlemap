@@ -397,3 +397,19 @@ predefined conditions with rules, no durations or round counters, no icons per s
     colours, it is a meaning on the map.
   - The board switches to the dot below 60 % zoom (a computed signal, so tokens re-render only when crossing it).
   - Duplicating a token copies its statuses.
+
+## D22 – Earlier token pictures: a per-room list in the Yjs document (2026-12-07, implemented)
+
+The group moves between maps (scenes) and wants to reuse token pictures without uploading and cropping them again.
+
+- **Where:** `doc.getMap('pictures')`, picture URL → `{ by, gm?, at }` (`TokenPicture`). Written once when a token
+  picture is uploaded, as a system change, so undoing a token edit doesn't drop it. Pictures stay listed after their
+  token or scene is deleted; that is the point. Map backgrounds are not listed.
+- **Who sees what** (`pictureChoices`, tested): yours first (uploaded by you, or on a token you own), then others',
+  newest first. Pictures uploaded while being GM are offered to GMs only; players still get them for their own
+  tokens. Tokens from before the list count as their owner's (no owner = the GM's). This hides, it doesn't protect:
+  permissions are advisory and the URLs are in the document anyway.
+- **UI:** an "Earlier pictures…" button in the token panel, shown only when there are some, opens a dialog with
+  square thumbnails; the token panel stays as it was.
+- **Not done:** pictures from other rooms (uploads are stored per room, so that would need the server to copy files
+  and track uploads per person), removing pictures from the list.
